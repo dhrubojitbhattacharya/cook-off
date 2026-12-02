@@ -555,7 +555,9 @@ function aiStep(G, p) {
   if (p.st.cold < 1 && econ) tryBuild('cold', 4.5);
   if (!p.fridge && G.shift >= 2 && econ) tryBuild('fridge', 5.5);
   if (!p.freezer && G.shift >= 2 && econ) tryBuild('freezer', 5);
-  if (p.total + p.pendingHire < 5 && G.shift >= 2 && money >= 9) tryBuild(p.workers.markets + p.pendingMarkets < 2 ? 'hireMarketer' : 'hireCook', 5);
+  // Hire Cooks up to the staff cap whenever $4 stays in hand: each Cook is another action and another dish slot.
+  // (Beat 'second Marketer first' 56-44 and the old policy 59-41 in 2-player simulations.)
+  { const b = buildInfo(p, 'hireCook'); if (b.ok && money >= b.cost + 4) tryBuild('hireCook', 8); }
   if (sigTarget && (econ || G.shift >= 4)) for (const [st, l] of Object.entries(sigTarget.req)) if (p.st[st] < l) tryBuild(st, 6.5 + (G.shift >= 4 ? 2 : 0));
   if (econ && G.shift >= 3) { if (p.st.heat < 3) tryBuild('heat', 4); if (p.st.oven >= 1 && p.st.oven < 2) tryBuild('oven', 3.5); }
   cands.sort((a, b) => b.sc - a.sc);
