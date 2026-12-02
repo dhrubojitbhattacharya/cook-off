@@ -115,6 +115,36 @@ function comboText(c) {
   if (c.t === 'tempo') return c.fx === 'extra' ? 'Tempo: +1 Cook action next turn.' : 'Tempo: +1 personal-queue slot next Shift.';
   return '';
 }
+// Where a player stands on a recipe's combo, mirroring serve(). Pure; for display.
+// state: 'done' (claimed / upgraded / maxed), 'active' (pays on the next serve), 'ready' (condition met,
+// fires on the next serve), 'pending' (condition not met yet), 'always' (Tempo), 'off' (no combo applies).
+function comboStatus(G, p, baseId) {
+  const rec = R[baseId], c = rec && rec.combo;
+  if (!c) return { state: 'off', text: '' };
+  const n = t => p.served[t] || 0;
+  if (c.t === 'evo') {
+    if (p.evolved[baseId]) return { state: 'done', text: `Upgraded to ${R[c.to].name}` };
+    return n(c.trig) > 0 ? { state: 'ready', text: `${cap(c.trig)} served: your next serve upgrades it` }
+      : { state: 'pending', text: `Serve a ${cap(c.trig)} dish first` };
+  }
+  if (p.evolved[baseId]) return { state: 'off', text: 'No combo on your upgraded version' };
+  if (c.t === 'one') {
+    const gain = c.money ? '$' + c.money : '+' + c.vp + ' VP';
+    if (p.once[baseId]) return { state: 'done', text: `Claimed (${gain})` };
+    return n(c.cond) > 0 ? { state: 'ready', text: `${cap(c.cond)} served: ${gain} on your next serve` }
+      : { state: 'pending', text: `Serve a ${cap(c.cond)} dish first` };
+  }
+  if (c.t === 'scale') {
+    const after = n(c.tag) + (formOf(p, baseId).tags.includes(c.tag) ? 1 : 0); // serve() counts this dish too
+    const b = Math.min(c.max, Math.floor(after / c.per));
+    if (b >= c.max) return { state: 'done', text: `Maxed: +${b} VP per serve (${n(c.tag)} ${cap(c.tag)} served)` };
+    if (b > 0) return { state: 'active', text: `+${b} VP on your next serve (${n(c.tag)} ${cap(c.tag)} served)` };
+    const need = c.per - after;
+    return { state: 'pending', text: `${n(c.tag)} ${cap(c.tag)} served: serve ${need} more ${cap(c.tag)} dish${need > 1 ? 'es' : ''} before this pays +1 VP` };
+  }
+  if (c.t === 'tempo') return { state: 'always', text: 'Triggers every time you serve it' };
+  return { state: 'off', text: '' };
+}
 function stepLabel(code) { return code[0] === '+' ? code : SNAME[CODE[code]]; }
 
 // ───────────────────────── helpers
@@ -564,6 +594,6 @@ function aiStep(G, p) {
 }
 
 root.CO = { CFG, R, BASE, SIGS, EVENTS, CODE, SNAME, SICON, ING, newGame, assignWorkers, cur, beginTurn, endTurn, checkCook, cook, newDish, abandonDish, storeComp, thaw,
-  buildInfo, build, reserve, serve, canServe, sigStatus, startSig, score, aiStep, aiMarkets, comboText, stepLabel, depth, wip, stored, formOf, gate, cap, shelfFor, endGame };
+  buildInfo, build, reserve, serve, canServe, sigStatus, startSig, score, aiStep, aiMarkets, comboText, comboStatus, stepLabel, depth, wip, stored, formOf, gate, cap, shelfFor, endGame };
 if (typeof module !== 'undefined') module.exports = root.CO;
 })(typeof window !== 'undefined' ? window : globalThis);

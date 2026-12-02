@@ -14,6 +14,15 @@ const stepChip = c => `<span class="stp">${c[0] === '+' ? '＋' + c.slice(1) : C
 const chain = ch => `<span class="chain">${ch.map(stepChip).join('<i>→</i>')}</span>`;
 const pips = (n, on, used) => `<span class="pips">${Array.from({ length: n }, (_, i) => `<span class="pip ${i < used ? 'used' : (i < on ? 'on' : '')}"></span>`).join('')}</span>`;
 
+const CST_ICON = { done: '✓', active: '✓', ready: '◷', pending: '○', always: '↻', off: '–' };
+const CST_TIP = { done: 'Combo done for you', active: 'Combo is active: it pays out when you serve this', ready: 'Condition met: it fires the next time you serve this',
+  pending: 'Not triggered yet', always: 'Tempo combos trigger on every serve', off: 'No combo applies' };
+function comboChip(base) {
+  if (!G) return '';
+  const st = CO.comboStatus(G, H(), base);
+  if (!st.text) return '';
+  return `<span class="cst ${st.state}" data-tip="${esc(CST_TIP[st.state])}">${CST_ICON[st.state]} ${esc(st.text)}</span>`;
+}
 function orderCard(card, i, src) {
   const r = R[card.id], me = H(), mine = CO.formOf(me, card.id);
   const dish = me.ready.find(d => d.base === card.id);
@@ -36,7 +45,7 @@ function orderCard(card, i, src) {
     <div class="tags">${r.tags.map(tag).join('')}</div>
     ${chain(r.chain)}
     <div class="rew"><span>$${r.money}</span><span>⭐${r.vp}</span></div>
-    <div class="cmb">${esc(CO.comboText(r.combo))}${mine.evolved ? `<br><b>Yours: ${esc(mine.name)} $${mine.money}/${mine.vp}</b>` : ''}</div>
+    <div class="cmb">${esc(CO.comboText(r.combo))}${comboChip(card.id)}${mine.evolved ? `<br><b>Yours: ${esc(mine.name)} $${mine.money}/${mine.vp}</b>` : ''}</div>
     <div class="acts">${acts}</div></div>`;
 }
 
@@ -241,7 +250,7 @@ function renderModal() {
     const card = it => { const { f, base, chk } = it; return `<div class="mi ${it.src}" data-card="${f.id}"><div class="row" style="justify-content:space-between"><span class="nm">${esc(f.name)}</span><span>T${f.tier}${R[base].bell ? ' 🔔' : ''}</span></div>
         ${srcBadge(it)}
         <div class="tags">${f.tags.map(tag).join('')}</div>${chain(f.chain)}<div><b>$${f.money} · ⭐${f.vp}</b></div>
-        <div class="muted" style="font-size:10px">${esc(CO.comboText(R[base].combo))}</div>
+        <div class="muted" style="font-size:10px">${esc(CO.comboText(R[base].combo))}</div>${comboChip(base)}
         ${chk.ok ? '' : `<div class="why">${esc(chk.reason)}</div>`}
         <button class="btn sm ${chk.ok ? 'pri' : 'dis'}" data-act="newdish" data-b="${base}" data-why="${esc(chk.reason || '')}" data-tip="Start ${esc(f.name)}: cook its first step (1 Cook action).">Cook first step</button></div>`; };
     const group = (title, note, list) => list.length ? `<h3 class="mgrp">${title} <span class="count">${list.length}</span><span class="muted">${note}</span></h3><div class="menu">${list.sort(order).map(card).join('')}</div>` : '';
@@ -364,7 +373,7 @@ function previewHTML(id) {
     <div class="tags">${r.tags.map(tag).join('')}</div>
     <div class="pv-sec">Steps <span class="muted">· ${r.chain.length} Cook action${r.chain.length > 1 ? 's' : ''}${extras ? ` · $${extras} for extra ingredient${extras > 1 ? 's' : ''}` : ''}</span></div>${chain(r.chain)}
     <div class="pv-rew"><span>$${r.money}</span><span>⭐${r.vp}</span>${r.tier === 1 ? '<small>+1 VP Tier-1 bonus</small>' : ''}</div>
-    ${c ? `<div class="pv-sec">Combo</div><p class="pv-combo">${esc(CO.comboText(c))}</p>` : ''}
+    ${c ? `<div class="pv-sec">Combo</div><p class="pv-combo">${esc(CO.comboText(c))}</p>${comboChip(r.base)}` : ''}
     ${evo}
     ${mine.id !== r.id ? `<p class="pv-note">Your menu is upgraded: you cook <b>${esc(mine.name)}</b> ($${mine.money} · ⭐${mine.vp}).</p>` : ''}
     ${r.evolved ? `<p class="pv-note">Upgraded from ${esc(base.name)}; it fills ${esc(base.name)} orders.</p>` : ''}
