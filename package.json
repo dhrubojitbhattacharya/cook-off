@@ -1,0 +1,12 @@
+{
+  "name": "cook-off",
+  "version": "0.6.0",
+  "private": true,
+  "description": "COOK OFF: The Chef's Game, browser prototype (rulebook v0.6)",
+  "scripts": {
+    "build": "node scripts/build.js",
+    "sim": "node scripts/sim.js",
+    "smoke": "node scripts/sim.js 100 2 && node scripts/sim.js 100 3 && node scripts/sim.js 100 4"
+  },
+  "engines": { "node": ">=18" }
+}

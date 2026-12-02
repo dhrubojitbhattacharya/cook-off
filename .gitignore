@@ -1,0 +1,17 @@
+# Dependencies & tooling
+node_modules/
+npm-debug.log*
+
+# Editors / OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# Python leftovers from the old build script
+__pycache__/
+*.pyc
+
+# Local scratch output
+*.log

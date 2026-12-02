@@ -1,0 +1,26 @@
+name: Smoke test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: index.html is up to date with src/
+        run: |
+          node scripts/build.js
+          git diff --exit-code -- index.html || { echo "::error::index.html is stale. Run 'npm run build' and commit it."; exit 1; }
+
+      - name: Simulate 2 AIs
+        run: node scripts/sim.js 100 2
+      - name: Simulate 3 AIs
+        run: node scripts/sim.js 100 3
+      - name: Simulate 4 AIs
+        run: node scripts/sim.js 100 4
