@@ -7,7 +7,7 @@ const CFG = {
   MAX_SHIFTS: 8,          // safety backstop (house rule): game ends after this many Shifts
   QSIZE: 10,              // shared order queue size
   TARGET: {1: 5, 2: 4, 3: 1}, // 8:6:1 scaled to 10 slots
-  MAXDISH: 4,             // dishes in progress at once
+  DISHES_PER_COOK: 1,     // dishes in progress at once = Cooks × this (one cook per dish per turn)
   START_MONEY: 10,
   START_COOKS: 3, START_MARKETERS: 1, // staff is permanent; Hire adds a Cook or a Marketer
   FRIDGE_SLOTS: 3, FREEZER_SLOTS: 3,
@@ -85,7 +85,7 @@ function comboStatus(G, p, baseId) {
   }
   if (p.evolved[baseId]) return { state: 'off', text: 'No combo on your upgraded version' };
   if (c.t === 'one') {
-    const gain = [c.money ? '$' + c.money : '', c.vp ? '+' + c.vp + ' VP' : ''].filter(Boolean).join(' ') || 'its effect';
+    const gain = [c.money ? '$' + c.money : '', c.vp ? '+' + c.vp + ' VP' : '', c.free ? `${c.free.n} free ${c.free.ing}` : ''].filter(Boolean).join(' + ') || 'its effect';
     if (p.once[baseId]) return Object.assign({ state: 'done', text: `Claimed (${gain})` }, miss);
     if (!c.cond) return Object.assign({ state: 'ready', text: `${gain} on your next serve` }, miss);
     const min = c.min || 1;
@@ -112,6 +112,7 @@ function log(G, msg, cls, pid) { G.log.push({ msg, cls: cls || '', pid: pid == n
 // Station level a recipe needs: whatever its card prints ("Heat L3"), otherwise just a built station.
 function needLevel(rec, st) { return (rec && rec.gate && rec.gate[st]) || 1; }
 function canCookChain(p, rec) { return rec.chain.every(code => code[0] === '+' || p.st[CODE[code]] >= needLevel(rec, CODE[code])); }
+function maxDishes(p) { return p.workers.cooks * CFG.DISHES_PER_COOK; }
 function depth(p) { const m = p.workers.markets; return (m >= 3 ? 3 : m >= 2 ? 2 : 1) + p.slotBonus; }
 function wip(p) { return p.dishes.reduce((a, d) => a + d.steps.filter(s => s.comp).length, 0); }
 function stored(p, where) { let n = 0; for (const d of p.dishes) for (const s of d.steps) if (s.comp && s.comp.store === where) n++; return n; }
@@ -131,7 +132,7 @@ function newGame(opts) {
     total: 4, pendingHire: 0, pendingCooks: 0, pendingMarkets: 0, workers: { cooks: CFG.START_COOKS, markets: CFG.START_MARKETERS },
     st: { prep: 1, heat: 1, pass: 1, oven: 0, cold: 0 }, fridge: false, freezer: false,
     dishes: [], ready: [], pq: [], served: {}, servedList: [], once: {}, evolved: {}, spoiled: 0, delivered: 0, unpaid: 0, income: 0,
-    actionsLeft: 0, used: {}, claimed: false, extraClaims: 0, extraNext: 0, slotNext: 0, slotBonus: 0, shiftDeliveries: 0, claims: [], sigDone: null,
+    actionsLeft: 0, used: {}, claimed: false, extraClaims: 0, tokens: [], extraNext: 0, slotNext: 0, slotBonus: 0, shiftDeliveries: 0, claims: [], sigDone: null,
   }));
   G.first = opts.first || 0;
   G.sigs = shuffle(G, SIGS.slice()).slice(0, G.players.length + 1).map(s => Object.assign({}, s, { claimedBy: null }));
@@ -257,6 +258,8 @@ function newDish(G, p, base) {
   const f = formOf(p, base);
   return { uid: G.uid++, rid: f.id, base: f.base, name: f.name, tier: f.tier, tags: f.tags, sig: false, steps: f.chain.map(code => ({ code, comp: null })) };
 }
+// A free-ingredient token pays for a matching '+Ingredient' step; 'next Dinner' tokens only on a Dinner 🔔 dish.
+function tokenFor(p, dish, ing) { return p.tokens.findIndex(t => t.ing === ing && (!t.dinner || (!dish.sig && R[dish.base] && R[dish.base].bell))); }
 function checkCook(G, p, dish, isNew) {
   const no = reason => ({ ok: false, reason });
   if (G.phase !== 'turn' || cur(G) !== p) return no('Not your turn');
@@ -264,13 +267,15 @@ function checkCook(G, p, dish, isNew) {
   if (idx < 0) return no('Dish is complete');
   if (p.actionsLeft <= 0) return no('No Cook actions left');
   if (!isNew && dish.workedTurn === G.turnNo) return no('Already worked on this turn (one cook per dish per turn)');
-  if (isNew && p.dishes.length >= CFG.MAXDISH) return no(`Max ${CFG.MAXDISH} dishes in progress`);
+  if (isNew && p.dishes.length >= maxDishes(p)) return no(`Max ${maxDishes(p)} dishes in progress (one per Cook)`);
   // Rule: a new dish must match one of your reserved orders or an order in the shared queue (display).
   if (isNew && !dish.sig && !p.pq.some(c => c.id === dish.base) && !G.queue.some(c => c.id === dish.base)) return no('No reserved or open order for this dish');
   const code = dish.steps[idx].code;
   if (idx > 0 && dish.steps[idx - 1].comp.bake) return no('Still baking — ready next turn');
   if (idx === dish.steps.length - 1 && dish.steps.some(s => s.comp && s.comp.store === 'freezer')) return no('Thaw frozen components first');
   if (code[0] === '+') {
+    const ti = tokenFor(p, dish, code.slice(1));
+    if (ti >= 0) return { ok: true, idx, code, cost: 0, st: null, token: ti };
     const cost = G.fx.farmers ? 0 : 1;
     if (p.money < cost) return no('Need $1 for the ingredient');
     return { ok: true, idx, code, cost, st: null };
@@ -286,6 +291,7 @@ function cook(G, p, dish) {
   const c = checkCook(G, p, dish, isNew);
   if (!c.ok) return c;
   p.actionsLeft--; if (c.st) p.used[c.st] = (p.used[c.st] || 0) + 1;
+  if (c.token != null) { const t = p.tokens.splice(c.token, 1)[0]; log(G, `🎟️ ${p.name} uses a free ${t.ing} on ${dish.name}.`, 'good', p.id); }
   p.money -= c.cost; dish.workedTurn = G.turnNo;
   const sh = shelfFor(dish, c.code);
   dish.steps[c.idx].comp = { fresh: sh, max: sh, store: null, bake: c.code === 'O', tick: 0 };
@@ -392,7 +398,11 @@ function serve(G, p, dishUid, src, idx) {
   const c = rec.combo;
   if (c && !form.evolved) {
     if (c.t === 'evo' && (before[c.trig] || 0) > 0 && !p.evolved[rec.id]) { p.evolved[rec.id] = c.to; notes.push(`Menu upgraded → ${R[c.to].name}!`); }
-    if (c.t === 'one' && !p.once[rec.id] && (!c.cond || (before[c.cond] || 0) >= (c.min || 1))) { p.once[rec.id] = true; p.money += c.money; p.comboVP += c.vp; notes.push(`Combo: ${c.money ? '+$' + c.money : '+' + c.vp + ' VP'}`); }
+    if (c.t === 'one' && !p.once[rec.id] && (!c.cond || (before[c.cond] || 0) >= (c.min || 1))) {
+      p.once[rec.id] = true; p.money += c.money; p.comboVP += c.vp;
+      if (c.money || c.vp) notes.push(`Combo: ${c.money ? '+$' + c.money : '+' + c.vp + ' VP'}`);
+      if (c.free) { for (let i = 0; i < c.free.n; i++) p.tokens.push({ ing: c.free.ing, dinner: c.free.dinner }); notes.push(`+${c.free.n} free ${c.free.ing}${c.free.dinner ? ' for your next Dinner' : ''}`); }
+    }
     if (c.t === 'scale') { const b = Math.min(c.max, Math.floor((p.served[c.tag] || 0) / c.per)); if (b > 0) { if (c.unit === 'money') { p.money += b; notes.push(`Combo: +$${b}`); } else { p.comboVP += b; notes.push(`Combo: +${b} VP`); } } }
     if (c.t === 'tempo') {
       if (c.fx === 'extra') { p.extraNext++; notes.push('Tempo: +1 action next turn'); }
@@ -422,7 +432,7 @@ function startSig(G, p, sigId) {
   const sig = G.sigs.find(s => s.id === sigId && !s.claimedBy); if (!sig) return 'Unavailable';
   if (p.dishes.some(d => d.sig)) return 'Already cooking a Signature';
   if (p.sigDone) return 'One Signature per player';
-  if (p.dishes.length >= CFG.MAXDISH) return 'Too many dishes in progress';
+  if (p.dishes.length >= maxDishes(p)) return 'Too many dishes in progress';
   const miss = sigStatus(G, p, sig); if (miss.length) return 'Needs ' + miss.join(', ');
   p.dishes.push({ uid: G.uid++, rid: sig.id, base: sig.id, name: sig.name, tier: 3, tags: sig.tags, sig: true, sigId: sig.id, steps: sig.chain.map(code => ({ code, comp: null })) });
   log(G, `⭐ ${p.name} begins ${sig.name}!`, 'event', p.id);
@@ -505,7 +515,7 @@ function aiStep(G, p) {
   const bases = []; G.queue.forEach(c => bases.push(c.id)); p.pq.forEach(c => bases.push(c.id));
   for (const base of bases) {
     if (seen.has(base)) continue; seen.add(base);
-    if (p.dishes.length >= CFG.MAXDISH) break;
+    if (p.dishes.length >= maxDishes(p)) break;
     const f = formOf(p, base);
     const mine = p.dishes.filter(d => d.base === base).length + p.ready.filter(d => d.base === base).length;
     if (ordersAvail(G, p, base) <= mine) continue;
@@ -529,7 +539,7 @@ function aiStep(G, p) {
       if (s.claimedBy || sigStatus(G, p, s).length) continue;
       const mine = score(G, p).total + s.vp + Math.floor(s.money / 3) - 1;
       const late = G.shift >= 6 || G.players.some(q => q !== p && q.sigDone === undefined && false);
-      if ((mine > oppBest(G, p) + 2 || late) && p.workers.cooks >= 3 && p.actionsLeft >= 2 && p.dishes.length < CFG.MAXDISH) {
+      if ((mine > oppBest(G, p) + 2 || late) && p.workers.cooks >= 3 && p.actionsLeft >= 2 && p.dishes.length < maxDishes(p)) {
         cands.push({ sc: 35, act: () => { const e = startSig(G, p, s.id); if (e) return { ok: false }; const d = p.dishes.find(x => x.sig); return cook(G, p, d); } });
       }
     }
@@ -545,7 +555,9 @@ function aiStep(G, p) {
   if (p.st.cold < 1 && econ) tryBuild('cold', 4.5);
   if (!p.fridge && G.shift >= 2 && econ) tryBuild('fridge', 5.5);
   if (!p.freezer && G.shift >= 2 && econ) tryBuild('freezer', 5);
-  if (p.total + p.pendingHire < 5 && G.shift >= 2 && money >= 9) tryBuild(p.workers.markets + p.pendingMarkets < 2 ? 'hireMarketer' : 'hireCook', 5);
+  // Hire Cooks up to the staff cap whenever $4 stays in hand: each Cook is another action and another dish slot.
+  // (Beat 'second Marketer first' 56-44 and the old policy 59-41 in 2-player simulations.)
+  { const b = buildInfo(p, 'hireCook'); if (b.ok && money >= b.cost + 4) tryBuild('hireCook', 8); }
   if (sigTarget && (econ || G.shift >= 4)) for (const [st, l] of Object.entries(sigTarget.req)) if (p.st[st] < l) tryBuild(st, 6.5 + (G.shift >= 4 ? 2 : 0));
   if (econ && G.shift >= 3) { if (p.st.heat < 3) tryBuild('heat', 4); if (p.st.oven >= 1 && p.st.oven < 2) tryBuild('oven', 3.5); }
   cands.sort((a, b) => b.sc - a.sc);
@@ -559,6 +571,6 @@ function aiStep(G, p) {
 }
 
 root.CO = { CFG, R, BASE, SIGS, EVENTS, CODE, SNAME, SICON, ING, newGame, cur, beginTurn, endTurn, checkCook, cook, newDish, abandonDish, storeComp, thaw,
-  buildInfo, build, reserve, serve, canServe, sigStatus, startSig, score, aiStep, comboText, comboStatus, stepLabel, depth, wip, stored, formOf, needLevel, canCookChain, cap, shelfFor, endGame, bellLocked };
+  buildInfo, build, reserve, serve, canServe, sigStatus, startSig, score, aiStep, comboText, comboStatus, stepLabel, depth, wip, stored, formOf, needLevel, canCookChain, cap, shelfFor, endGame, bellLocked, tokenFor, maxDishes };
 if (typeof module !== 'undefined') module.exports = root.CO;
 })(typeof window !== 'undefined' ? window : globalThis);

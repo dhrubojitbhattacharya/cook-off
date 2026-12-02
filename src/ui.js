@@ -77,7 +77,7 @@ function dishHTML(d) {
     if (i === nextIdx) {
       const chk = CO.checkCook(G, me, d, false);
       const why = !myTurn ? 'Not your turn' : (chk.ok ? '' : chk.reason);
-      return `<div class="step next"><span>${ic}</span><span class="lbl">${esc(lbl)}</span><button class="btn sm ${why ? 'dis' : 'pri'}" data-act="cook" data-d="${d.uid}" data-why="${esc(why)}" data-tip="Spend 1 Cook action on the ${esc(lbl)} step${chk.cost ? ' (the extra ingredient costs $' + chk.cost + ')' : ''}.">Cook${chk.cost ? ' $' + chk.cost : ''}</button></div>`;
+      return `<div class="step next"><span>${ic}</span><span class="lbl">${esc(lbl)}</span><button class="btn sm ${why ? 'dis' : 'pri'}" data-act="cook" data-d="${d.uid}" data-why="${esc(why)}" data-tip="Spend 1 Cook action on the ${esc(lbl)} step${chk.token != null ? ' (paid with your free ' + esc(me.tokens[chk.token].ing) + ' token)' : chk.cost ? ' (the extra ingredient costs $' + chk.cost + ')' : ''}.">Cook${chk.token != null ? ' 🎟️' : chk.cost ? ' $' + chk.cost : ''}</button></div>`;
     }
     return `<div class="step"><span>${ic}</span><span class="lbl">${esc(lbl)}</span></div>`;
   }).join('');
@@ -162,6 +162,13 @@ function servedPanel(p) {
     ${upg ? `<div class="upg">🔧 Menu upgrades: ${upg}</div>` : ''}</section>`;
 }
 
+function tokenPill(p) {
+  if (!p.tokens.length) return '';
+  const groups = {}; p.tokens.forEach(t => { const k = t.ing + (t.dinner ? ' (Dinner)' : ''); groups[k] = (groups[k] || 0) + 1; });
+  const txt = Object.entries(groups).map(([k, n]) => `${n} ${k}`).join(', ');
+  return `<span class="pill" data-tip="Free-ingredient tokens: each pays for a matching extra-ingredient step (e.g. +Dairy). '(Dinner)' tokens only work on a Dinner 🔔 dish.">🎟️ ${esc(txt)}</span>`;
+}
+
 // ───────── main render
 function render() {
   if (!G) return;
@@ -182,14 +189,14 @@ function render() {
     <section class="panel steel"><h2>Your kitchen <span class="r">${esc(me.name)}</span></h2>
       <div class="kbar"><span class="money">💵 $${me.money}</span><span class="pill">⭐ ${sc.total} pts</span>
         <span class="pill" title="Cook actions left this turn">Cooks ${pips(me.workers.cooks, myTurn ? Math.min(me.actionsLeft, me.workers.cooks) : 0, myTurn ? Math.max(0, me.workers.cooks - me.actionsLeft) : 0)}${myTurn && me.actionsLeft > me.workers.cooks ? ' +' + (me.actionsLeft - me.workers.cooks) : ''}</span>
-        <span class="pill">🧑‍💼 ${me.workers.markets} Marketer${me.workers.markets === 1 ? '' : 's'}</span><span class="pill">👥 ${me.total}${me.pendingHire ? ' (+' + me.pendingHire + ' next Shift)' : ''}</span><span class="pill" data-tip="Income: +$${CFG.INCOME_PER_SERVE} per Shift for every dish you've served, paid at Cleanup before wages.">📈 +$${me.income}/Shift</span></div>
+        <span class="pill">🧑‍💼 ${me.workers.markets} Marketer${me.workers.markets === 1 ? '' : 's'}</span><span class="pill">👥 ${me.total}${me.pendingHire ? ' (+' + me.pendingHire + ' next Shift)' : ''}</span><span class="pill" data-tip="Income: +$${CFG.INCOME_PER_SERVE} per Shift for every dish you've served, paid at Cleanup before wages.">📈 +$${me.income}/Shift</span>${tokenPill(me)}</div>
       <div class="scoreline">Orders ${sc.orders} · Combos ${sc.combos} · Events ${sc.events} · Money÷3 ${sc.money} · Waste ${sc.spoiled + sc.unsold + sc.wip + sc.unpaid}</div>
       <div class="stations">${['prep', 'heat', 'pass', 'oven', 'cold'].map(stationTile).join('')}
         ${extraTile('fridge', '🧊', 'Fridge', me.fridge ? `${CO.stored(me, 'fridge')}/${CFG.FRIDGE_SLOTS} slots · ages ½ speed` : 'not built', me.fridge)}
         ${extraTile('freezer', '❄️', 'Freezer', me.freezer ? `${CO.stored(me, 'freezer')}/${CFG.FREEZER_SLOTS} slots · no ageing` : 'not built', me.freezer)}
         ${extraTile('hireCook', '🧑‍🍳', 'Hire Cook', `${me.workers.cooks} Cooks${me.pendingCooks ? ' (+' + me.pendingCooks + ')' : ''} · ${me.total + me.pendingHire}/${CFG.MAX_WORKERS} staff`, true)}
         ${extraTile('hireMarketer', '🧑‍💼', 'Hire Marketer', `${me.workers.markets} Marketer${me.workers.markets === 1 ? '' : 's'}${me.pendingMarkets ? ' (+' + me.pendingMarkets + ')' : ''} · permanent`, true)}</div>
-      <div class="sec"><div class="sechd"><h3>Dishes in progress <span class="count">${me.dishes.length}/${CFG.MAXDISH}</span></h3><button class="btn sm pri ${myTurn ? '' : 'dis'}" data-act="menu" data-why="Not your turn">＋ Start a dish</button></div>
+      <div class="sec"><div class="sechd"><h3>Dishes in progress <span class="count" data-tip="One dish in progress per Cook">${me.dishes.length}/${CO.maxDishes(me)}</span></h3><button class="btn sm pri ${myTurn ? '' : 'dis'}" data-act="menu" data-why="Not your turn">＋ Start a dish</button></div>
         <div class="dishes">${me.dishes.length ? me.dishes.map(dishHTML).join('') : '<div class="muted">Nothing cooking. Start a dish for one of your reserved orders or an order in the queue — each step is one Cook action, and unfinished components lose freshness every turn.</div>'}</div></div>
       <div class="sec"><div class="sechd"><h3>Plated &amp; ready to serve</h3></div><div class="ready">${readyHTML}</div></div>
     </section>
@@ -265,11 +272,11 @@ function renderModal() {
       <p><b>Goal:</b> most points. Points = order VP + combo VP + event VP + Signature VP + (leftover $ ÷ 3) − 1 per spoiled, wasted or unsold component.</p>
       <h3>Your turn</h3><ul><li><b>Components age:</b> every unfinished component loses 1 freshness at the start of your turn. At 0 it spoils and that step must be redone.</li>
       <li><b>Staff:</b> you start with 3 Cooks and 1 Marketer. Hiring adds a Cook or a Marketer (joins next Shift). Marketers are permanent; Cooks are re-allotted to dishes every turn.</li>
-      <li><b>Cook actions</b> (one per Cook): cook the next step of a dish, build/upgrade a station, buy a Fridge/Freezer, or hire. <b>One cook per dish per turn:</b> each dish can take at most one step per turn. Station level = how many cooks can use it per turn. A card's <b>station gate</b> says what it needs: "start" means any built station; "Heat L3" needs Heat level 3.</li>
+      <li><b>Cook actions</b> (one per Cook): cook the next step of a dish, build/upgrade a station, buy a Fridge/Freezer, or hire. <b>One cook per dish per turn:</b> each dish can take at most one step per turn, and you can have one dish in progress per Cook. Station level = how many cooks can use it per turn. A card's <b>station gate</b> says what it needs: "start" means any built station; "Heat L3" needs Heat level 3.</li>
       <li><b>Starting a dish:</b> you may only start a dish that matches one of your reserved orders or an order in the shared queue.</li>
       <li><b>Marketers</b> reserve one order per turn into your safe queue and let you serve walk-in orders from the shared queue.</li>
       <li><b>Serve</b> a plated dish to a matching order for money + VP. Combos fire off your Served Log.</li>
-      <li><b>Ingredients</b> are free, except extra "＋Dairy / ＋Meat…" steps which cost $1.</li></ul>
+      <li><b>Ingredients</b> are free, except extra "＋Dairy / ＋Meat…" steps which cost $1. Some combos give 🎟️ free-ingredient tokens that pay for a matching extra step; "next Dinner" tokens only work on a Dinner 🔔 dish.</li></ul>
       <h3>Shifts &amp; the bell</h3><ul><li>Serving a <b>Dinner 🔔</b> rings the bell. The Shift ends when the current round finishes. If a Dinner reaches the end of the queue it auto-rings.</li>
       <li><b>Cleanup:</b> extra spoilage, collect income (+$${CFG.INCOME_PER_SERVE} per Shift for every dish you've served so far), pay wages, queue refresh, new hires join, first player rotates.</li>
       <li>The bell can't ring in the game's first round, so everyone gets a first turn.</li></ul>
