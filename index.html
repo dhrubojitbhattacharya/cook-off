@@ -484,6 +484,8 @@ function checkCook(G, p, dish, isNew) {
   if (idx < 0) return no('Dish is complete');
   if (p.actionsLeft <= 0) return no('No Cook actions left');
   if (isNew && p.dishes.length >= CFG.MAXDISH) return no(`Max ${CFG.MAXDISH} dishes in progress`);
+  // Rule: a new dish must match one of your reserved orders or an order in the shared queue (display).
+  if (isNew && !dish.sig && !p.pq.some(c => c.id === dish.base) && !G.queue.some(c => c.id === dish.base)) return no('No reserved or open order for this dish');
   const code = dish.steps[idx].code;
   if (idx > 0 && dish.steps[idx - 1].comp.bake) return no('Still baking — ready next turn');
   if (idx === dish.steps.length - 1 && dish.steps.some(s => s.comp && s.comp.store === 'freezer')) return no('Thaw frozen components first');
@@ -947,7 +949,7 @@ function render() {
         ${extraTile('freezer', '❄️', 'Freezer', me.freezer ? `${CO.stored(me, 'freezer')}/${CFG.FREEZER_SLOTS} slots · no ageing` : 'not built', me.freezer)}
         ${extraTile('hire', '🧑‍🍳', 'Hire', `${me.total + me.pendingHire}/${CFG.MAX_WORKERS} workers`, true)}</div>
       <div class="sec"><div class="sechd"><h3>Dishes in progress <span class="count">${me.dishes.length}/${CFG.MAXDISH}</span></h3><button class="btn sm pri ${myTurn ? '' : 'dis'}" data-act="menu" data-why="Not your turn">＋ Start a dish</button></div>
-        <div class="dishes">${me.dishes.length ? me.dishes.map(dishHTML).join('') : '<div class="muted">Nothing cooking. Start a dish for an open order — each step is one Cook action, and unfinished components lose freshness every turn.</div>'}</div></div>
+        <div class="dishes">${me.dishes.length ? me.dishes.map(dishHTML).join('') : '<div class="muted">Nothing cooking. Start a dish for one of your reserved orders or an order in the queue — each step is one Cook action, and unfinished components lose freshness every turn.</div>'}</div></div>
       <div class="sec"><div class="sechd"><h3>Plated &amp; ready to serve</h3></div><div class="ready">${readyHTML}</div></div>
     </section>
     ${reservedPanel()}
@@ -1020,16 +1022,17 @@ function renderModal() {
     const group = (title, note, list) => list.length ? `<h3 class="mgrp">${title} <span class="count">${list.length}</span><span class="muted">${note}</span></h3><div class="menu">${list.sort(order).map(card).join('')}</div>` : '';
     const rq = items.filter(i => i.src === 'pq'), qq = items.filter(i => i.src === 'queue'), nn = items.filter(i => i.src === 'none');
     h = `<div class="card wide"><div class="row" style="justify-content:space-between"><h2>Start a dish</h2><button class="btn sm" data-act="close">Close</button></div>
-      <p class="muted" style="font-size:12px">Starting a dish cooks its first step (1 Cook action). Each card shows which order it would fill. Evolved forms show your upgraded version.</p>
+      <p class="muted" style="font-size:12px">You can only start a dish that is on one of your reserved orders or in the order queue. Starting it cooks its first step (1 Cook action). Each card shows which order it would fill. Evolved forms show your upgraded version.</p>
       ${group('📌 For your reserved orders', 'only you can serve these', rq)}
       ${rq.length ? '' : `<p class="mgrp-empty">No reserved orders${me.workers.markets < 1 ? ' (reserving needs a Marketer)' : ' yet. Reserve one from the order queue to keep it safe'}.</p>`}
       ${group('🧾 Open in the order queue', me.workers.markets >= 1 ? 'any chef can take these' : 'you need a Marketer to serve these', qq)}
-      ${group('Other dishes', 'no open order right now', nn)}</div>`;
+      ${nn.length ? `<p class="mgrp-empty">${nn.length} other dish${nn.length === 1 ? '' : 'es'} can't be started: you may only start a dish that is on one of your reserved orders or in the order queue.</p>` : ''}</div>`;
   } else if (ui.modal === 'rules') {
     h = `<div class="card wide"><div class="row" style="justify-content:space-between"><h2>How to play</h2><button class="btn sm" data-act="close">Close</button></div>
       <p><b>Goal:</b> most points. Points = order VP + combo VP + event VP + Signature VP + (leftover $ ÷ 3) − 1 per spoiled, wasted or unsold component.</p>
       <h3>Your turn</h3><ul><li><b>Components age:</b> every unfinished component loses 1 freshness at the start of your turn. At 0 it spoils and that step must be redone.</li>
       <li><b>Cook actions</b> (one per Cook): cook the next step of a dish, build/upgrade a station, buy a Fridge/Freezer, or hire. Station level = how many cooks can use it per turn. Heat level gates dish tier (T2 needs Heat 2, T3 needs Heat 3).</li>
+      <li><b>Starting a dish:</b> you may only start a dish that matches one of your reserved orders or an order in the shared queue.</li>
       <li><b>Marketers</b> reserve one order per turn into your safe queue and let you serve walk-in orders from the shared queue.</li>
       <li><b>Serve</b> a plated dish to a matching order for money + VP. Combos fire off your Served Log.</li>
       <li><b>Ingredients</b> are free, except extra "＋Dairy / ＋Meat…" steps which cost $1.</li></ul>

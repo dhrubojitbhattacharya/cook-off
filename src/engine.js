@@ -278,6 +278,8 @@ function checkCook(G, p, dish, isNew) {
   if (idx < 0) return no('Dish is complete');
   if (p.actionsLeft <= 0) return no('No Cook actions left');
   if (isNew && p.dishes.length >= CFG.MAXDISH) return no(`Max ${CFG.MAXDISH} dishes in progress`);
+  // Rule: a new dish must match one of your reserved orders or an order in the shared queue (display).
+  if (isNew && !dish.sig && !p.pq.some(c => c.id === dish.base) && !G.queue.some(c => c.id === dish.base)) return no('No reserved or open order for this dish');
   const code = dish.steps[idx].code;
   if (idx > 0 && dish.steps[idx - 1].comp.bake) return no('Still baking — ready next turn');
   if (idx === dish.steps.length - 1 && dish.steps.some(s => s.comp && s.comp.store === 'freezer')) return no('Thaw frozen components first');
