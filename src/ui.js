@@ -214,18 +214,44 @@ function renderModal() {
       <p class="muted" style="font-size:12px">0 Marketers = no walk-in service (you can only serve reserved orders). Reserving Tier-3 orders needs 3 Marketers.</p>
       <div class="row" style="margin-top:10px;justify-content:flex-end"><button class="btn pri" data-act="assign">Open the kitchen ▸</button></div></div>`;
   } else if (ui.modal === 'menu') {
+    // Where could this dish go? Reserved orders first, then the shared queue, then everything else.
+    const inProg = base => me.dishes.filter(d => d.base === base).length + me.ready.filter(d => d.base === base).length;
     const items = CO.BASE.map(id => CO.formOf(me, id)).map(f => {
       const base = f.base, d = CO.newDish(G, me, base), chk = CO.checkCook(G, me, d, true);
-      const open = (G.queue.some(c => c.id === base) && me.workers.markets >= 1) || me.pq.some(c => c.id === base);
-      return { f, base, chk, open };
-    }).sort((a, b) => (b.open - a.open) || (b.chk.ok - a.chk.ok) || a.f.tier - b.f.tier);
-    h = `<div class="card wide"><div class="row" style="justify-content:space-between"><h2>Start a dish</h2><button class="btn sm" data-act="close">Close</button></div>
-      <p class="muted" style="font-size:12px">Green = there's an open order you can serve. Starting a dish cooks its first step (1 Cook action). Evolved forms show your upgraded version.</p>
-      <div class="menu">${items.map(({ f, base, chk, open }) => `<div class="mi ${open ? 'hot' : ''}"><div class="row" style="justify-content:space-between"><span class="nm">${esc(f.name)}</span><span>T${f.tier}${R[base].bell ? ' 🔔' : ''}</span></div>
-        <div class="tags">${f.tags.map(tag).join('')}</div>${chain(f.chain)}<div><b>$${f.money} · ⭐${f.vp}</b> ${open ? '<b style="color:var(--sage-d)">order open</b>' : '<span class="muted">no open order</span>'}</div>
+      const pq = me.pq.filter(c => c.id === base).length;
+      const qi = G.queue.map((c, i) => c.id === base ? i : -1).filter(i => i >= 0);
+      const walkIn = me.workers.markets >= 1;
+      const src = pq ? 'pq' : (qi.length ? 'queue' : 'none');
+      return { f, base, chk, pq, qi, walkIn, src, busy: inProg(base) };
+    });
+    const order = (a, b) => (b.chk.ok - a.chk.ok) || (b.f.tier - a.f.tier) || a.f.name.localeCompare(b.f.name);
+    const srcBadge = it => {
+      const parts = [];
+      if (it.pq) parts.push(`<span class="src pq" data-tip="This dish fills ${it.pq > 1 ? it.pq + ' of your reserved orders' : 'one of your reserved orders'}. Only you can serve it.">📌 Reserved${it.pq > 1 ? ' ×' + it.pq : ''}</span>`);
+      if (it.qi.length) {
+        const slots = it.qi.map(i => i + 1).join(', '), leaving = it.qi.some(i => i >= CFG.QSIZE - 2);
+        parts.push(it.walkIn
+          ? `<span class="src q" data-tip="Open in the shared order queue (slot ${slots} of ${CFG.QSIZE}). Any chef can take it.${leaving ? ' It leaves the queue soon.' : ''}">🧾 Queue · slot ${slots}${leaving ? ' · leaving soon' : ''}</span>`
+          : `<span class="src off" data-tip="It's in the shared queue (slot ${slots}), but serving or reserving it needs a Marketer.">🧾 Queue · slot ${slots} · needs a Marketer</span>`);
+      }
+      if (!parts.length) parts.push('<span class="src none" data-tip="No order for this dish right now. You could only serve it if one shows up.">No open order</span>');
+      if (it.busy) parts.push(`<span class="src busy" data-tip="You already have this dish cooking or plated.">🍳 ${it.busy} already on the go</span>`);
+      return `<div class="srcs">${parts.join('')}</div>`;
+    };
+    const card = it => { const { f, base, chk } = it; return `<div class="mi ${it.src}"><div class="row" style="justify-content:space-between"><span class="nm">${esc(f.name)}</span><span>T${f.tier}${R[base].bell ? ' 🔔' : ''}</span></div>
+        ${srcBadge(it)}
+        <div class="tags">${f.tags.map(tag).join('')}</div>${chain(f.chain)}<div><b>$${f.money} · ⭐${f.vp}</b></div>
         <div class="muted" style="font-size:10px">${esc(CO.comboText(R[base].combo))}</div>
         ${chk.ok ? '' : `<div class="why">${esc(chk.reason)}</div>`}
-        <button class="btn sm ${chk.ok ? 'pri' : 'dis'}" data-act="newdish" data-b="${base}" data-why="${esc(chk.reason || '')}" data-tip="Start ${esc(f.name)}: cook its first step (1 Cook action).">Cook first step</button></div>`).join('')}</div></div>`;
+        <button class="btn sm ${chk.ok ? 'pri' : 'dis'}" data-act="newdish" data-b="${base}" data-why="${esc(chk.reason || '')}" data-tip="Start ${esc(f.name)}: cook its first step (1 Cook action).">Cook first step</button></div>`; };
+    const group = (title, note, list) => list.length ? `<h3 class="mgrp">${title} <span class="count">${list.length}</span><span class="muted">${note}</span></h3><div class="menu">${list.sort(order).map(card).join('')}</div>` : '';
+    const rq = items.filter(i => i.src === 'pq'), qq = items.filter(i => i.src === 'queue'), nn = items.filter(i => i.src === 'none');
+    h = `<div class="card wide"><div class="row" style="justify-content:space-between"><h2>Start a dish</h2><button class="btn sm" data-act="close">Close</button></div>
+      <p class="muted" style="font-size:12px">Starting a dish cooks its first step (1 Cook action). Each card shows which order it would fill. Evolved forms show your upgraded version.</p>
+      ${group('📌 For your reserved orders', 'only you can serve these', rq)}
+      ${rq.length ? '' : `<p class="mgrp-empty">No reserved orders${me.workers.markets < 1 ? ' (reserving needs a Marketer)' : ' yet. Reserve one from the order queue to keep it safe'}.</p>`}
+      ${group('🧾 Open in the order queue', me.workers.markets >= 1 ? 'any chef can take these' : 'you need a Marketer to serve these', qq)}
+      ${group('Other dishes', 'no open order right now', nn)}</div>`;
   } else if (ui.modal === 'rules') {
     h = `<div class="card wide"><div class="row" style="justify-content:space-between"><h2>How to play</h2><button class="btn sm" data-act="close">Close</button></div>
       <p><b>Goal:</b> most points. Points = order VP + combo VP + event VP + Signature VP + (leftover $ ÷ 3) − 1 per spoiled, wasted or unsold component.</p>
