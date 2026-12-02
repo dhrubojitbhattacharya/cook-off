@@ -6,7 +6,6 @@ function play(seed, nAI){
   const G = CO.newGame({seed, players: Array.from({length:nAI},(_,i)=>({name:'AI'+i,ai:true}))});
   let guard=0;
   while(!G.over && guard++<20000){
-    if(G.phase==='assign'){ G.players.forEach(p=>{ if(!p.assigned) CO.assignWorkers(G,p,1);}); continue; }
     const p=CO.cur(G); let n=0;
     while(!G.over && n++<40 && CO.aiStep(G,p)){}
     if(!G.over) CO.endTurn(G);

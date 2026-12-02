@@ -196,6 +196,11 @@ table.sc tr.win td{background:#FFF1C9;font-weight:900}
   padding:6px 10px;border-radius:8px;box-shadow:0 3px 0 rgba(0,0,0,.25);pointer-events:none;white-space:pre-line}
 .events .ev{box-shadow:var(--sh)}
 .pv{display:none;position:fixed;z-index:65;width:310px;max-height:calc(100vh - 24px);overflow:hidden;background:var(--paper);border:var(--line);border-radius:16px;box-shadow:0 6px 0 var(--ink),0 18px 40px rgba(0,0,0,.25);pointer-events:none}
+.pv.wide{width:460px}
+.pv .plates{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:var(--s4) var(--s3)}
+.pv .plate{font-size:11px;padding:8px}
+.workedtag{position:absolute;top:-10px;left:10px;background:var(--steel-l);border:1.5px solid var(--ink);border-radius:99px;padding:0 8px;font-size:10px;font-weight:800}
+.dish.worked{background:#F4F6F7}
 .pv-band{height:12px;background:var(--sage);border-bottom:var(--line)}.pv-band.t2{background:var(--mustard)}.pv-band.t3{background:var(--red)}.pv-band.sig{background:repeating-linear-gradient(45deg,var(--mustard) 0 8px,#FFD978 8px 16px)}
 .pv-body{padding:var(--s3) var(--s4) var(--s4);display:flex;flex-direction:column;gap:6px}
 .pv-meta{font-size:10px;font-weight:900;letter-spacing:1px;color:var(--ink2)}

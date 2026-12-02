@@ -4,7 +4,7 @@
 const CO = window.CO, R = CO.R, CFG = CO.CFG;
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-let G = null, ui = { modal: null, aiRunning: false, toastT: null, lastSpoiled: 0, setup: { ai: 1, name: 'Chef' }, assignN: 1 };
+let G = null, ui = { modal: null, aiRunning: false, toastT: null, lastSpoiled: 0, setup: { ai: 1, name: 'Chef' } };
 const AINAMES = ['Chef Marco', 'Chef Priya', 'Chef Yuki'];
 const H = () => G.players[0];
 
@@ -81,7 +81,8 @@ function dishHTML(d) {
     }
     return `<div class="step"><span>${ic}</span><span class="lbl">${esc(lbl)}</span></div>`;
   }).join('');
-  return `<div class="dish ${d.sig ? 'sig' : ''}" data-card="${d.sig ? d.sigId : d.rid}"><div class="hd"><div><div class="nm">${esc(d.name)}</div><div class="tags">${d.tags.map(tag).join('')}</div></div>${ordNote}</div>
+  const worked = myTurn && d.workedTurn === G.turnNo;
+  return `<div class="dish ${d.sig ? 'sig' : ''} ${worked ? 'worked' : ''}" data-card="${d.sig ? d.sigId : d.rid}">${worked ? '<span class="workedtag" data-tip="One cook per dish per turn: this dish can be worked again next turn.">✓ worked this turn</span>' : ''}<div class="hd"><div><div class="nm">${esc(d.name)}</div><div class="tags">${d.tags.map(tag).join('')}</div></div>${ordNote}</div>
     <div class="steps">${steps}</div>
     <div style="text-align:right;margin-top:5px"><button class="mini" data-act="scrap" data-d="${d.uid}" data-tip="Throw this dish away. Each cooked component counts as waste (−1 VP). Tap twice to confirm.">scrap dish</button></div></div>`;
 }
@@ -98,14 +99,15 @@ function stationTile(st) {
 const EXTRA_TIPS = {
   fridge: c => `Buy a Fridge for $${c} (1 Cook action): ${CFG.FRIDGE_SLOTS} slots where components age at half speed. Also counts for Signatures.`,
   freezer: c => `Buy a Freezer for $${c} (1 Cook action): ${CFG.FREEZER_SLOTS} slots where components stop ageing. Thawing costs a Cook action.`,
-  hire: c => `Hire a worker for $${c} (1 Cook action). They start next Shift and earn wages at Cleanup.`,
+  hireCook: c => `Hire a Cook for $${c} (1 Cook action). They start next Shift; wages $${CFG.WAGE_COOK} per Shift.`,
+  hireMarketer: c => `Hire a Marketer for $${c} (1 Cook action). Permanent: they start next Shift and stay a Marketer; wages $${CFG.WAGE_MKT} per Shift.`,
 };
 function extraTile(kind, icon, name, sub, built, cost) {
   const me = H(), myTurn = G.phase === 'turn' && CO.cur(G) === me;
   const b = CO.buildInfo(me, kind);
   const why = !myTurn ? 'Not your turn' : !b.ok ? b.reason : me.actionsLeft < 1 ? 'No Cook actions left' : me.money < b.cost ? `Need $${b.cost}` : '';
   return `<div class="stn ${built ? '' : 'off'}"><div class="ic">${icon}</div><div class="nm">${name}</div><div class="use">${sub}</div>
-    ${b.ok ? `<button class="btn sm ${why ? 'dis' : ''}" style="margin-top:4px" data-act="build" data-t="${kind}" data-why="${esc(why)}" data-tip="${esc(EXTRA_TIPS[kind](b.cost))}">${kind === 'hire' ? 'Hire' : 'Buy'} $${b.cost}</button>` : ''}</div>`;
+    ${b.ok ? `<button class="btn sm ${why ? 'dis' : ''}" style="margin-top:4px" data-act="build" data-t="${kind}" data-why="${esc(why)}" data-tip="${esc(EXTRA_TIPS[kind](b.cost))}">${kind.startsWith('hire') ? 'Hire' : 'Buy'} $${b.cost}</button>` : ''}</div>`;
 }
 
 function sigCard(s) {
@@ -122,7 +124,7 @@ function sigCard(s) {
 
 function oppCard(p) {
   const sc = CO.score(G, p), act = G.phase === 'turn' && CO.cur(G) === p;
-  return `<div class="opp ${act ? 'act' : ''}"><div class="l1"><span>${esc(p.name)} ${act ? '<span class="thinking">👨‍🍳</span>' : ''}</span><span>⭐${sc.total} · $${p.money}</span></div>
+  return `<div class="opp ${act ? 'act' : ''}" data-player="${p.id}"><div class="l1"><span>${esc(p.name)} ${act ? '<span class="thinking">👨‍🍳</span>' : ''}</span><span>⭐${sc.total} · $${p.money}</span></div>
     <div class="l2">${Object.entries(p.st).filter(([, l]) => l).map(([s, l]) => CO.SICON[s] + l).join(' ')} ${p.fridge ? '🧊' : ''}${p.freezer ? '❄️' : ''} · ${p.workers.cooks}C/${p.workers.markets}M</div>
     <div class="l2">Served ${p.delivered} · T1 ${p.servedList.filter(s => s.tier === 1).length} · T2 ${p.servedList.filter(s => s.tier === 2).length} · T3 ${p.servedList.filter(s => s.tier === 3 && !s.sig).length}</div>
     <div class="l2">${p.dishes.length} cooking · ${p.ready.length} plated · ${p.pq.length} reserved${p.sigDone ? ' · ⭐ Signature' : (p.dishes.some(d => d.sig) ? ' · <b>cooking Signature!</b>' : '')}</div></div>`;
@@ -137,7 +139,7 @@ function reservedPanel() {
 }
 
 // Served dishes, one stack per dish: repeats pile up behind the top card.
-function servedPanel(p) {
+function servedParts(p) {
   const list = p.servedList || [], stacks = new Map();
   list.forEach((s, i) => { const st = stacks.get(s.rid) || { s, n: 0, money: 0, vp: 0, last: 0 }; st.n++; st.money += s.money; st.vp += s.vp; st.last = i; stacks.set(s.rid, st); });
   const ordered = [...stacks.values()].sort((a, b) => (!!b.s.sig - !!a.s.sig) || (b.s.tier - a.s.tier) || (b.last - a.last));
@@ -150,6 +152,10 @@ function servedPanel(p) {
       <div class="nm">${esc(s.name)}</div>
       <div class="tags">${s.tags.map(tag).join('')}</div>
       <div class="earn"><span>$${money}</span><span>⭐${vp}</span></div></div>`).join('');
+  return { list, tiers, tags, upg, cards };
+}
+function servedPanel(p) {
+  const { list, tiers, tags, upg, cards } = servedParts(p);
   return `<section class="panel"><h2>Served dishes <span class="count">${list.length}</span><span class="r tiers">${tiers}</span></h2>
     ${list.length ? `<div class="plates">${cards}</div>` : '<div class="plates-empty">Dishes you serve stack up here.</div>'}
     ${tags ? `<div class="sublabel">Served log <span class="muted">· combos count these</span></div><div class="taglog">${tags}</div>` : ''}
@@ -163,7 +169,6 @@ function render() {
   const sc = CO.score(G, me);
   const evs = G.events.map(e => `<div class="ev ${e.kind} ${e.claimedBy != null ? 'done' : ''}"><b>${e.kind === 'claim' ? '🎯' : '🌦️'} ${esc(e.name)}${e.claimedBy != null ? ' — ' + esc(G.players[e.claimedBy].name) : ''}</b>${esc(e.text)}</div>`).join('');
   const readyHTML = me.ready.length ? me.ready.map(d => { const has = G.queue.some(c => c.id === d.base) || me.pq.some(c => c.id === d.base); return `<span class="rdy ${has ? '' : 'nomatch'}">🍽️ ${esc(d.name)}${has ? '' : ' (no order)'}</span>`; }).join('') : '<span class="muted">Nothing plated yet.</span>';
-  const needsAssign = G.phase === 'assign' && !me.assigned;
   $('#app').innerHTML = `<div class="checker"></div><div class="wrap">
   <div class="top"><div class="logo">COOK OFF<small>THE CHEF'S GAME</small></div>
     <span class="pill">Shift ${G.shift}/${CFG.MAX_SHIFTS}</span><span class="pill">Round ${G.round}</span>
@@ -182,7 +187,8 @@ function render() {
       <div class="stations">${['prep', 'heat', 'pass', 'oven', 'cold'].map(stationTile).join('')}
         ${extraTile('fridge', '🧊', 'Fridge', me.fridge ? `${CO.stored(me, 'fridge')}/${CFG.FRIDGE_SLOTS} slots · ages ½ speed` : 'not built', me.fridge)}
         ${extraTile('freezer', '❄️', 'Freezer', me.freezer ? `${CO.stored(me, 'freezer')}/${CFG.FREEZER_SLOTS} slots · no ageing` : 'not built', me.freezer)}
-        ${extraTile('hire', '🧑‍🍳', 'Hire', `${me.total + me.pendingHire}/${CFG.MAX_WORKERS} workers`, true)}</div>
+        ${extraTile('hireCook', '🧑‍🍳', 'Hire Cook', `${me.workers.cooks} Cooks${me.pendingCooks ? ' (+' + me.pendingCooks + ')' : ''} · ${me.total + me.pendingHire}/${CFG.MAX_WORKERS} staff`, true)}
+        ${extraTile('hireMarketer', '🧑‍💼', 'Hire Marketer', `${me.workers.markets} Marketer${me.workers.markets === 1 ? '' : 's'}${me.pendingMarkets ? ' (+' + me.pendingMarkets + ')' : ''} · permanent`, true)}</div>
       <div class="sec"><div class="sechd"><h3>Dishes in progress <span class="count">${me.dishes.length}/${CFG.MAXDISH}</span></h3><button class="btn sm pri ${myTurn ? '' : 'dis'}" data-act="menu" data-why="Not your turn">＋ Start a dish</button></div>
         <div class="dishes">${me.dishes.length ? me.dishes.map(dishHTML).join('') : '<div class="muted">Nothing cooking. Start a dish for one of your reserved orders or an order in the queue — each step is one Cook action, and unfinished components lose freshness every turn.</div>'}</div></div>
       <div class="sec"><div class="sechd"><h3>Plated &amp; ready to serve</h3></div><div class="ready">${readyHTML}</div></div>
@@ -195,7 +201,7 @@ function render() {
     <div class="panel"><h2>Opponents</h2>${G.players.slice(1).map(oppCard).join('')}</div>
     <div class="panel"><h2>Kitchen log</h2><div class="log" id="log">${G.log.slice(-60).map(l => `<div class="${l.cls} ${l.pid === 0 ? 'me' : ''}">${esc(l.msg)}</div>`).join('')}</div></div>
   </div></div></div>
-  <div class="bar"><div class="info">${needsAssign ? 'Assign your workers' : G.over ? 'Game over' : myTurn ? `Your turn — ${me.actionsLeft} Cook action${me.actionsLeft === 1 ? '' : 's'} left` : cp ? `<span class="thinking">👨‍🍳</span> ${esc(cp.name)} is cooking…` : ''}<small>${myTurn ? 'Cook, build, reserve, serve — then end your turn.' : 'Watch the log. You act when it\'s your turn.'}</small></div>
+  <div class="bar"><div class="info">${G.over ? 'Game over' : myTurn ? `Your turn — ${me.actionsLeft} Cook action${me.actionsLeft === 1 ? '' : 's'} left` : cp ? `<span class="thinking">👨‍🍳</span> ${esc(cp.name)} is cooking…` : ''}<small>${myTurn ? 'Cook, build, reserve, serve — then end your turn.' : 'Watch the log. You act when it\'s your turn.'}</small></div>
     <button class="btn pri ${myTurn ? '' : 'dis'}" data-act="end" data-why="Not your turn">End turn ▸</button></div>`;
   const lg = $('#log'); if (lg) lg.scrollTop = lg.scrollHeight;
   hideTip(); addTips($('#app'));
@@ -215,14 +221,6 @@ function renderModal() {
       <h3>AI opponents</h3><div class="seg" id="aiSeg">${[1, 2, 3].map(n => `<button data-act="setai" data-n="${n}" class="${ui.setup.ai === n ? 'on' : ''}">${n}</button>`).join('')}</div>
       <p class="muted" style="font-size:12px;margin-top:6px">1 AI = quick duel · 3 AIs = full 4-chef table (the rulebook's 3–4 players).</p>
       <div class="row" style="margin-top:14px"><button class="btn pri" data-act="start">Start cooking ▸</button><button class="btn" data-act="rules">How to play</button></div></div>`;
-  } else if (ui.modal === 'assign') {
-    const n = ui.assignN, tot = me.total, cooks = tot - n;
-    h = `<div class="card"><h2>Shift ${G.shift}: assign workers</h2>
-      <p>Split your ${tot} workers. <b>Cooks</b> take kitchen actions (cook, build, buy, hire). <b>Marketers</b> reserve orders and unlock walk-in service to the shared queue. Wages at Cleanup: $1 per Cook, $2 per Marketer.</p>
-      <div class="stepper"><button class="btn" data-act="mk" data-d="-1">−</button><div><div class="n">${n}</div><div class="muted">Marketers</div></div><button class="btn" data-act="mk" data-d="1">＋</button></div>
-      <div class="row" style="justify-content:center"><span class="pill">🍳 ${cooks} Cook${cooks === 1 ? '' : 's'}</span><span class="pill">💵 wages $${cooks + n * 2}</span><span class="pill">Reserve slots: ${(n >= 3 ? 3 : n >= 2 ? 2 : 1) + me.slotBonus}</span></div>
-      <p class="muted" style="font-size:12px">0 Marketers = no walk-in service (you can only serve reserved orders). Reserving Tier-3 orders needs 3 Marketers.</p>
-      <div class="row" style="margin-top:10px;justify-content:flex-end"><button class="btn pri" data-act="assign">Open the kitchen ▸</button></div></div>`;
   } else if (ui.modal === 'menu') {
     // Where could this dish go? Reserved orders first, then the shared queue, then everything else.
     const inProg = base => me.dishes.filter(d => d.base === base).length + me.ready.filter(d => d.base === base).length;
@@ -266,13 +264,14 @@ function renderModal() {
     h = `<div class="card wide"><div class="row" style="justify-content:space-between"><h2>How to play</h2><button class="btn sm" data-act="close">Close</button></div>
       <p><b>Goal:</b> most points. Points = order VP + combo VP + event VP + Signature VP + (leftover $ ÷ 3) − 1 per spoiled, wasted or unsold component.</p>
       <h3>Your turn</h3><ul><li><b>Components age:</b> every unfinished component loses 1 freshness at the start of your turn. At 0 it spoils and that step must be redone.</li>
-      <li><b>Cook actions</b> (one per Cook): cook the next step of a dish, build/upgrade a station, buy a Fridge/Freezer, or hire. Station level = how many cooks can use it per turn. A card's <b>station gate</b> says what it needs: "start" means any built station; "Heat L3" needs Heat level 3.</li>
+      <li><b>Staff:</b> you start with 3 Cooks and 1 Marketer. Hiring adds a Cook or a Marketer (joins next Shift). Marketers are permanent; Cooks are re-allotted to dishes every turn.</li>
+      <li><b>Cook actions</b> (one per Cook): cook the next step of a dish, build/upgrade a station, buy a Fridge/Freezer, or hire. <b>One cook per dish per turn:</b> each dish can take at most one step (or thaw) per turn. Station level = how many cooks can use it per turn. A card's <b>station gate</b> says what it needs: "start" means any built station; "Heat L3" needs Heat level 3.</li>
       <li><b>Starting a dish:</b> you may only start a dish that matches one of your reserved orders or an order in the shared queue.</li>
       <li><b>Marketers</b> reserve one order per turn into your safe queue and let you serve walk-in orders from the shared queue.</li>
       <li><b>Serve</b> a plated dish to a matching order for money + VP. Combos fire off your Served Log.</li>
       <li><b>Ingredients</b> are free, except extra "＋Dairy / ＋Meat…" steps which cost $1.</li></ul>
       <h3>Shifts &amp; the bell</h3><ul><li>Serving a <b>Dinner 🔔</b> rings the bell. The Shift ends when the current round finishes. If a Dinner reaches the end of the queue it auto-rings.</li>
-      <li><b>Cleanup:</b> extra spoilage, wages, queue refresh, reassign workers, first player rotates.</li></ul>
+      <li><b>Cleanup:</b> extra spoilage, wages, queue refresh, new hires join, first player rotates.</li></ul>
       <h3>Freshness &amp; storage</h3><ul><li>🧊 Fridge: components age at half speed. ❄️ Freezer: no ageing, but thawing costs an action. ♨ Oven: load now, ready next turn.</li></ul>
       <h3>Combos &amp; evolution</h3><ul><li><b>Evolution:</b> serve the dish after its trigger category is in your log to permanently upgrade it. <b>One-shot</b>, <b>Scaling</b> and <b>Tempo</b> (T3 only) as printed on each card.</li></ul>
       <h3>The end</h3><ul><li>The first <b>Signature</b> plated ends the game instantly. Claim only when you're ahead! Each needs two high-level stations and cold storage.</li>
@@ -294,8 +293,7 @@ function renderModal() {
 const TIPS = {
   rules: 'Rules summary', newgame: 'Abandon this game and set up a new one',
   setai: el => `Play against ${el.dataset.n} AI chef${el.dataset.n > 1 ? 's' : ''}`, start: 'Start the game',
-  mk: el => +el.dataset.d > 0 ? 'One more Marketer, one fewer Cook' : 'One fewer Marketer, one more Cook',
-  assign: 'Confirm this split and start the Shift', close: 'Close',
+  close: 'Close',
   menu: 'Pick a dish and cook its first step (1 Cook action)',
   end: "Finish your turn. Unused Cook actions are lost.",
 };
@@ -348,6 +346,18 @@ function whereOpen(base) {
   if (qi.length) out.push(`<span class="src q">🧾 Queue · slot ${qi.join(', ')}</span>`);
   return out.length ? out.join('') : '<span class="src none">No open order</span>';
 }
+function playerPreviewHTML(pid) {
+  const p = G.players[pid]; if (!p) return '';
+  const { list, tiers, tags, upg, cards } = servedParts(p), sc = CO.score(G, p);
+  return `<div class="pv-band"></div><div class="pv-body">
+    <div class="pv-meta">SERVED DISHES · ⭐${sc.total} · $${p.money}</div>
+    <div class="pv-nm">${esc(p.name)}</div>
+    <div class="tiers">${tiers}<span class="count">${list.length} served</span></div>
+    ${list.length ? `<div class="plates">${cards}</div>` : '<div class="plates-empty">Nothing served yet.</div>'}
+    ${tags ? `<div class="pv-sec">Served log</div><div class="taglog">${tags}</div>` : ''}
+    ${upg ? `<div class="upg">🔧 ${upg}</div>` : ''}
+    <div class="pv-sec">Staff</div><div class="l2">${p.workers.cooks} Cooks · ${p.workers.markets} Marketer${p.workers.markets === 1 ? '' : 's'}${p.pendingHire ? ` (+${p.pendingHire} next Shift)` : ''}</div></div>`;
+}
 function previewHTML(id) {
   const me = H();
   const sig = G.sigs.find(x => x.id === id);
@@ -392,16 +402,19 @@ function placePv(el) {
   pvEl.style.left = x + 'px'; pvEl.style.top = y + 'px';
 }
 function showPv(el) {
-  const html = G && previewHTML(el.dataset.card); if (!html) return;
+  const isP = el.dataset.player != null;
+  const html = G && (isP ? playerPreviewHTML(+el.dataset.player) : previewHTML(el.dataset.card)); if (!html) return;
   if (!document.body.contains(pvEl)) document.body.appendChild(pvEl);
+  pvEl.classList.toggle('wide', isP);
   pvEl.innerHTML = html; pvEl.style.display = 'block'; pv.shown = true; placePv(el);
 }
 // Called on pointer move, scroll and after every render: the card under the pointer decides.
 function pvCheck() {
   if (!ptr || !G) { hidePv(); return; }
-  const t = document.elementFromPoint(ptr.x, ptr.y), el = t && t.closest('[data-card]');
-  const id = el ? el.dataset.card : null;
-  if (id !== pv.id) { hidePv(); pv.id = id; if (el) pv.t = setTimeout(() => { const now = document.elementFromPoint(ptr.x, ptr.y); const e2 = now && now.closest('[data-card]'); if (e2 && e2.dataset.card === pv.id) showPv(e2); }, 1000); }
+  const keyOf = e => e ? (e.dataset.player != null ? 'p' + e.dataset.player : 'c' + e.dataset.card) : null;
+  const t = document.elementFromPoint(ptr.x, ptr.y), el = t && t.closest('[data-card],[data-player]');
+  const id = keyOf(el);
+  if (id !== pv.id) { hidePv(); pv.id = id; if (el) pv.t = setTimeout(() => { const now = document.elementFromPoint(ptr.x, ptr.y); const e2 = now && now.closest('[data-card],[data-player]'); if (e2 && keyOf(e2) === pv.id) showPv(e2); }, el.dataset.player != null ? 500 : 1000); }
   else if (pv.shown && el) placePv(el);
 }
 document.addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; pvCheck(); }, { passive: true });
@@ -419,10 +432,6 @@ function flow() {
   if (me.spoiled > ui.lastSpoiled) { toast(`🤢 ${me.spoiled - ui.lastSpoiled} component${me.spoiled - ui.lastSpoiled > 1 ? 's' : ''} spoiled!`); }
   ui.lastSpoiled = me.spoiled;
   if (G.over) { if (ui.modal !== 'over' && !ui.viewedOver) { ui.modal = 'over'; ui.viewedOver = true; renderModal(); } return; }
-  if (G.phase === 'assign') {
-    if (!me.assigned) { if (ui.modal !== 'assign') { ui.assignN = me.workers.markets; ui.modal = 'assign'; renderModal(); } }
-    return;
-  }
   const p = CO.cur(G);
   if (p.ai && !ui.aiRunning) runAI(p);
 }
@@ -456,10 +465,8 @@ document.addEventListener('click', e => {
     case 'setai': ui.setup.ai = +t.dataset.n; ui.setup.name = ($('#nm') || {}).value || ui.setup.name; renderModal(); return;
     case 'start': ui.setup.name = ($('#nm') || {}).value || 'Chef'; startGame(); return;
     case 'rules': ui.prev = ui.modal === 'rules' ? ui.prev : ui.modal; ui.modal = 'rules'; renderModal(); return;
-    case 'close': ui.modal = (ui.modal === 'rules' && ui.prev) ? ui.prev : null; ui.prev = null; if (G && G.phase === 'assign' && !me.assigned && !ui.modal) { ui.modal = 'assign'; } renderModal(); return;
+    case 'close': ui.modal = (ui.modal === 'rules' && ui.prev) ? ui.prev : null; ui.prev = null; renderModal(); return;
     case 'newgame': G = null; ui.modal = 'setup'; $('#app').innerHTML = ''; renderModal(); return;
-    case 'mk': ui.assignN = Math.max(0, Math.min(me.total - 1, ui.assignN + +t.dataset.d)); renderModal(); return;
-    case 'assign': CO.assignWorkers(G, me, ui.assignN); ui.modal = null; flow(); return;
   }
   if (!G) return;
   switch (a) {
