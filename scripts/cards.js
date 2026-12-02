@@ -51,6 +51,12 @@ function parseCombo(row, base) {
     return { combo: { t: 'evo', trig: tagOf(trig) }, evolved };
   }
   if (type === 'ONE-SHOT') {
+    m = text.match(/(\d+) free (\w+)( next Dinner)?/i);
+    if (m && !/if you've served/i.test(text)) {
+      const money = (text.match(/\$(\d+)/) || [0, 0])[1];
+      const ing = m[2][0].toUpperCase() + m[2].slice(1).toLowerCase();
+      return { combo: { t: 'one', cond: null, min: 0, money: +money, vp: 0, free: { ing, n: +m[1], dinner: !!m[3] } } };
+    }
     // "gain $N if you've served (a|any) [N+] X (dish|dishes)" / "if you've served a X dish, gain $N"
     m = text.match(/gain \$(\d+) if you've served (?:a |any )?(?:(\d+)\+ )?(\w+)/i) || text.match(/if you've served (?:a |any )?(?:(\d+)\+ )?(\w+) dish, gain \$(\d+)/i);
     if (m) {

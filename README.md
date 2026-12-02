@@ -14,7 +14,7 @@ The whole game is a single self-contained `index.html` with no network calls, se
 1. **Staff.** You start with 3 **Cooks** (kitchen actions) and 1 **Marketer** (reserves orders, serves walk-ins from the shared queue). Hiring adds a Cook or a Marketer, who joins next Shift; Marketers are permanent. Wages at Cleanup are $1 per Cook and $2 per Marketer.
 2. **Take turns.** On your turn:
    - **Components age.** Every unfinished component loses 1 freshness and spoils at 0. A 🧊 Fridge halves ageing, a ❄️ Freezer stops it (thawing is free, but needed before the dish's last step), and ♨ Oven steps are ready next turn.
-   - **One cook per dish per turn:** each dish can take at most one step per turn.
+   - **One cook per dish per turn:** each dish can take at most one step per turn, and you can have one dish in progress per Cook (3 at the start).
    - **Cook actions** (one per Cook): cook the next step of a dish, build or upgrade a station, buy a Fridge or Freezer, or hire. A station's level is how many cooks can use it per turn. Each card prints its **station gate**: "start" means any built station, "Heat L3" needs Heat level 3.
    - **Starting a dish:** you may only start a dish that matches one of your reserved orders or an order in the shared queue.
    - **Marketers** reserve one order per turn into your private queue. Tier-3 orders need 3 Marketers.
@@ -95,6 +95,7 @@ The recipe catalogue lives in **`data/cards.csv`**, one row per unique card. It'
   - `gain $N if you've served a <Tag> dish`
   - `gain $N if you've served 3+ <Tag> dishes`
   - `if you've served a <Tag> dish, gain $N`
+  - `gain N free <Ingredient> next Dinner` (optionally with `$N`): grants 🎟️ free-ingredient tokens. A token pays for a matching extra-ingredient step (`+Dairy`, `+Meat`…) instead of $1. "next Dinner" tokens only work on a Dinner 🔔 dish; tokens from text without "next Dinner" work on any dish.
   - `gain $N and …`: the money part runs; the rest is flagged.
 - **Scaling:** `+1 VP per N <Tag> dishes served (max +M)` or `+$1 per <Tag> dish served (max +$M)`. The dish being served counts.
 - **Tempo:**
@@ -102,9 +103,8 @@ The recipe catalogue lives in **`data/cards.csv`**, one row per unique card. It'
   - `gain a temporary 4th queue slot next Shift`
   - `claim 2 Orders this turn` (a second reservation this turn)
 
-Run `node scripts/cards.js --report` to see which cards are partial or not yet supported. Currently 78 combos run fully, 7 partially and 15 not at all. The missing mechanics are:
+Run `node scripts/cards.js --report` to see which cards are partial or not yet supported. Currently 87 combos run fully, 3 partially and 10 not at all. The missing mechanics are:
 
-- free ingredients next Dinner
 - refreshing a public order or the whole board
 - drawing or peeking at and reordering the deck
 - taking a recipe from the discard pile
