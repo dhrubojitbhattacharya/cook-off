@@ -22,6 +22,9 @@ const ING = { VEG: 'Veg', GRAIN: 'Grain', DAIRY: 'Dairy', MEAT: 'Meat', FISH: 'F
 const cap = s => s.charAt(0) + s.slice(1).toLowerCase();
 
 // ───────────────────────── card data
+// Card catalogue plug-in point: everything from here to the end of EVENTS is data.
+// A CSV catalogue would replace the rc()/ev() calls (and SIGS / EVENTS) with rows that
+// produce the same shapes — see "Swapping in the full card catalogue" in README.md.
 const R = {};      // all recipes incl. evolved forms
 const BASE = [];   // base recipe ids
 function rc(id, name, tier, tags, chain, money, vp, combo, copies, bell, extra) {
@@ -320,6 +323,7 @@ function storeComp(G, p, dish, idx, where) {
   const s = dish.steps[idx], c = s.comp; if (!c) return 'Nothing there';
   if (where === null) { if (c.store === 'freezer') return 'Thaw costs a Cook action'; c.store = null; return null; }
   if (c.bake) return 'Still baking';
+  if (c.store === 'freezer' && where !== 'freezer') return 'Thaw costs a Cook action'; // no free freezer→fridge→out route around thaw()
   if (where === 'fridge') { if (!p.fridge) return 'Buy a Fridge first'; if (stored(p, 'fridge') >= CFG.FRIDGE_SLOTS && c.store !== 'fridge') return 'Fridge is full'; }
   if (where === 'freezer') { if (!p.freezer) return 'Buy a Freezer first'; if (stored(p, 'freezer') >= CFG.FREEZER_SLOTS && c.store !== 'freezer') return 'Freezer is full'; }
   c.store = where; c.tick = 0; return null;
