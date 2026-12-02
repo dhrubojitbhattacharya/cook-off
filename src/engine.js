@@ -7,7 +7,7 @@ const CFG = {
   MAX_SHIFTS: 8,          // safety backstop (house rule): game ends after this many Shifts
   QSIZE: 10,              // shared order queue size
   TARGET: {1: 5, 2: 4, 3: 1}, // 8:6:1 scaled to 10 slots
-  MAXDISH: 4,             // dishes in progress at once
+  DISHES_PER_COOK: 1,     // dishes in progress at once = Cooks × this (one cook per dish per turn)
   START_MONEY: 10,
   START_COOKS: 3, START_MARKETERS: 1, // staff is permanent; Hire adds a Cook or a Marketer
   FRIDGE_SLOTS: 3, FREEZER_SLOTS: 3,
@@ -112,6 +112,7 @@ function log(G, msg, cls, pid) { G.log.push({ msg, cls: cls || '', pid: pid == n
 // Station level a recipe needs: whatever its card prints ("Heat L3"), otherwise just a built station.
 function needLevel(rec, st) { return (rec && rec.gate && rec.gate[st]) || 1; }
 function canCookChain(p, rec) { return rec.chain.every(code => code[0] === '+' || p.st[CODE[code]] >= needLevel(rec, CODE[code])); }
+function maxDishes(p) { return p.workers.cooks * CFG.DISHES_PER_COOK; }
 function depth(p) { const m = p.workers.markets; return (m >= 3 ? 3 : m >= 2 ? 2 : 1) + p.slotBonus; }
 function wip(p) { return p.dishes.reduce((a, d) => a + d.steps.filter(s => s.comp).length, 0); }
 function stored(p, where) { let n = 0; for (const d of p.dishes) for (const s of d.steps) if (s.comp && s.comp.store === where) n++; return n; }
@@ -266,7 +267,7 @@ function checkCook(G, p, dish, isNew) {
   if (idx < 0) return no('Dish is complete');
   if (p.actionsLeft <= 0) return no('No Cook actions left');
   if (!isNew && dish.workedTurn === G.turnNo) return no('Already worked on this turn (one cook per dish per turn)');
-  if (isNew && p.dishes.length >= CFG.MAXDISH) return no(`Max ${CFG.MAXDISH} dishes in progress`);
+  if (isNew && p.dishes.length >= maxDishes(p)) return no(`Max ${maxDishes(p)} dishes in progress (one per Cook)`);
   // Rule: a new dish must match one of your reserved orders or an order in the shared queue (display).
   if (isNew && !dish.sig && !p.pq.some(c => c.id === dish.base) && !G.queue.some(c => c.id === dish.base)) return no('No reserved or open order for this dish');
   const code = dish.steps[idx].code;
@@ -431,7 +432,7 @@ function startSig(G, p, sigId) {
   const sig = G.sigs.find(s => s.id === sigId && !s.claimedBy); if (!sig) return 'Unavailable';
   if (p.dishes.some(d => d.sig)) return 'Already cooking a Signature';
   if (p.sigDone) return 'One Signature per player';
-  if (p.dishes.length >= CFG.MAXDISH) return 'Too many dishes in progress';
+  if (p.dishes.length >= maxDishes(p)) return 'Too many dishes in progress';
   const miss = sigStatus(G, p, sig); if (miss.length) return 'Needs ' + miss.join(', ');
   p.dishes.push({ uid: G.uid++, rid: sig.id, base: sig.id, name: sig.name, tier: 3, tags: sig.tags, sig: true, sigId: sig.id, steps: sig.chain.map(code => ({ code, comp: null })) });
   log(G, `⭐ ${p.name} begins ${sig.name}!`, 'event', p.id);
@@ -514,7 +515,7 @@ function aiStep(G, p) {
   const bases = []; G.queue.forEach(c => bases.push(c.id)); p.pq.forEach(c => bases.push(c.id));
   for (const base of bases) {
     if (seen.has(base)) continue; seen.add(base);
-    if (p.dishes.length >= CFG.MAXDISH) break;
+    if (p.dishes.length >= maxDishes(p)) break;
     const f = formOf(p, base);
     const mine = p.dishes.filter(d => d.base === base).length + p.ready.filter(d => d.base === base).length;
     if (ordersAvail(G, p, base) <= mine) continue;
@@ -538,7 +539,7 @@ function aiStep(G, p) {
       if (s.claimedBy || sigStatus(G, p, s).length) continue;
       const mine = score(G, p).total + s.vp + Math.floor(s.money / 3) - 1;
       const late = G.shift >= 6 || G.players.some(q => q !== p && q.sigDone === undefined && false);
-      if ((mine > oppBest(G, p) + 2 || late) && p.workers.cooks >= 3 && p.actionsLeft >= 2 && p.dishes.length < CFG.MAXDISH) {
+      if ((mine > oppBest(G, p) + 2 || late) && p.workers.cooks >= 3 && p.actionsLeft >= 2 && p.dishes.length < maxDishes(p)) {
         cands.push({ sc: 35, act: () => { const e = startSig(G, p, s.id); if (e) return { ok: false }; const d = p.dishes.find(x => x.sig); return cook(G, p, d); } });
       }
     }
@@ -568,6 +569,6 @@ function aiStep(G, p) {
 }
 
 root.CO = { CFG, R, BASE, SIGS, EVENTS, CODE, SNAME, SICON, ING, newGame, cur, beginTurn, endTurn, checkCook, cook, newDish, abandonDish, storeComp, thaw,
-  buildInfo, build, reserve, serve, canServe, sigStatus, startSig, score, aiStep, comboText, comboStatus, stepLabel, depth, wip, stored, formOf, needLevel, canCookChain, cap, shelfFor, endGame, bellLocked, tokenFor };
+  buildInfo, build, reserve, serve, canServe, sigStatus, startSig, score, aiStep, comboText, comboStatus, stepLabel, depth, wip, stored, formOf, needLevel, canCookChain, cap, shelfFor, endGame, bellLocked, tokenFor, maxDishes };
 if (typeof module !== 'undefined') module.exports = root.CO;
 })(typeof window !== 'undefined' ? window : globalThis);
