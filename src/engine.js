@@ -140,7 +140,7 @@ function newGame(opts) {
     id: i, name: pl.name, ai: !!pl.ai, money: CFG.START_MONEY, orderVP: 0, comboVP: 0, eventVP: 0, sigVP: 0,
     total: 4, pendingHire: 0, workers: { cooks: 3, markets: 1 }, assigned: false,
     st: { prep: 1, heat: 1, pass: 1, oven: 0, cold: 0 }, fridge: false, freezer: false,
-    dishes: [], ready: [], pq: [], served: {}, once: {}, evolved: {}, spoiled: 0, delivered: 0, unpaid: 0,
+    dishes: [], ready: [], pq: [], served: {}, servedList: [], once: {}, evolved: {}, spoiled: 0, delivered: 0, unpaid: 0,
     actionsLeft: 0, used: {}, claimed: false, extraNext: 0, slotNext: 0, slotBonus: 0, shiftDeliveries: 0, claims: [], sigDone: null,
   }));
   G.first = opts.first || 0;
@@ -397,6 +397,7 @@ function serve(G, p, dishUid, src, idx) {
   if (rec.tier === 1) { vp += 1; if (G.fx.happy) { money += 1; notes.push('Happy Hour +$1'); } }
   if (rec.tier === 3 && G.fx.rush) { vp += 2; notes.push('Dinner Rush +2 VP'); }
   p.money += money; p.orderVP += vp; p.delivered++; p.shiftDeliveries++;
+  p.servedList.push({ uid: dish.uid, rid: form.id, base: rec.id, name: form.name, tier: rec.tier, tags: form.tags, money, vp, shift: G.shift }); // display only
   // combos fire off the Served Log as it stood before this dish; scaling counts this dish too
   const before = Object.assign({}, p.served);
   form.tags.forEach(t => p.served[t] = (p.served[t] || 0) + 1);
@@ -436,6 +437,7 @@ function startSig(G, p, sigId) {
 function claimSignature(G, p, dish) {
   const sig = G.sigs.find(s => s.id === dish.sigId);
   sig.claimedBy = p.id; p.sigDone = sig.id; p.sigVP = sig.vp; p.money += sig.money;
+  p.servedList.push({ uid: dish.uid, rid: sig.id, base: sig.id, name: sig.name, tier: 3, tags: sig.tags, money: sig.money, vp: sig.vp, shift: G.shift, sig: true });
   log(G, `⭐⭐ ${p.name} plates ${sig.name} and claims their Signature! +${sig.vp} VP. The game ends NOW.`, 'bell', p.id);
   endGame(G, 'signature', p.id);
 }

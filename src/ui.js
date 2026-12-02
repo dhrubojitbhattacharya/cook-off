@@ -21,11 +21,12 @@ function orderCard(card, i, src) {
   let acts = '';
   if (dish) {
     const why = myTurn ? CO.canServe(G, me, dish, src, i) : 'Not your turn';
-    acts += `<button class="btn sm sage ${why ? 'dis' : ''}" data-act="serve" data-src="${src}" data-i="${i}" data-why="${esc(why || '')}">Serve ${esc(dish.name)}</button>`;
+    const tv = mine.vp + (r.tier === 1 ? 1 : 0);
+    acts += `<button class="btn sm sage ${why ? 'dis' : ''}" data-act="serve" data-src="${src}" data-i="${i}" data-why="${esc(why || '')}" data-tip="Serve your plated ${esc(dish.name)} to this order: about $${mine.money} and ⭐${tv}, plus any combo.">Serve ${esc(dish.name)}</button>`;
   }
   if (src === 'queue') {
     let why = !myTurn ? 'Not your turn' : me.workers.markets < 1 ? 'Reserving needs a Marketer' : me.claimed ? 'Already reserved this turn' : me.pq.length >= CO.depth(me) ? `Reserved queue full (${CO.depth(me)})` : (r.tier === 3 && me.workers.markets < 3) ? 'Tier-3 needs 3 Marketers' : '';
-    acts += `<button class="btn sm ${why ? 'dis' : ''}" data-act="reserve" data-i="${i}" data-why="${esc(why)}">Reserve</button>`;
+    acts += `<button class="btn sm ${why ? 'dis' : ''}" data-act="reserve" data-i="${i}" data-why="${esc(why)}" data-tip="Move this order into your reserved queue so other chefs can't take it. One reserve per turn; needs a Marketer.">Reserve</button>`;
   }
   const old = src === 'queue' && i >= CFG.QSIZE - 2;
   return `<div class="ord t${r.tier} ${r.bell ? 'bell' : ''} ${old ? 'old' : ''}">
@@ -55,24 +56,24 @@ function dishHTML(d) {
       const fr = `<span class="fresh ${cls}">${Array.from({ length: c.max }, (_, k) => `<b class="${k < c.fresh ? 'on' : ''}"></b>`).join('')}</span>`;
       let ctl = '';
       if (c.bake) ctl = '<span class="mini">♨ baking</span>';
-      else if (c.store === 'freezer') ctl = `<button class="mini" data-act="thaw" data-d="${d.uid}" data-i="${i}" title="Thaw costs a Cook action">❄️ thaw</button>`;
-      else if (c.store === 'fridge') ctl = `<button class="mini" data-act="store" data-d="${d.uid}" data-i="${i}" data-w="out">🧊 in fridge ✕</button>`;
+      else if (c.store === 'freezer') ctl = `<button class="mini" data-act="thaw" data-d="${d.uid}" data-i="${i}" data-tip="Thaw this component (1 Cook action) so the dish can be finished.">❄️ thaw</button>`;
+      else if (c.store === 'fridge') ctl = `<button class="mini" data-act="store" data-d="${d.uid}" data-i="${i}" data-w="out" data-tip="Take this component out of the Fridge (free).">🧊 in fridge ✕</button>`;
       else {
-        if (me.fridge) ctl += `<button class="mini" data-act="store" data-d="${d.uid}" data-i="${i}" data-w="fridge" title="Fridge: ages half as fast">🧊</button>`;
-        if (me.freezer) ctl += `<button class="mini" data-act="store" data-d="${d.uid}" data-i="${i}" data-w="freezer" title="Freezer: stops ageing (thaw costs an action)">❄️</button>`;
+        if (me.fridge) ctl += `<button class="mini" data-act="store" data-d="${d.uid}" data-i="${i}" data-w="fridge" data-tip="Put in the Fridge (free): ages half as fast.">🧊</button>`;
+        if (me.freezer) ctl += `<button class="mini" data-act="store" data-d="${d.uid}" data-i="${i}" data-w="freezer" data-tip="Put in the Freezer (free): stops ageing. Thawing costs a Cook action.">❄️</button>`;
       }
       return `<div class="step done"><span>${ic}</span><span class="lbl">${esc(lbl)}</span>${fr}${ctl}</div>`;
     }
     if (i === nextIdx) {
       const chk = CO.checkCook(G, me, d, false);
       const why = !myTurn ? 'Not your turn' : (chk.ok ? '' : chk.reason);
-      return `<div class="step next"><span>${ic}</span><span class="lbl">${esc(lbl)}</span><button class="btn sm ${why ? 'dis' : 'pri'}" data-act="cook" data-d="${d.uid}" data-why="${esc(why)}">Cook${chk.cost ? ' $' + chk.cost : ''}</button></div>`;
+      return `<div class="step next"><span>${ic}</span><span class="lbl">${esc(lbl)}</span><button class="btn sm ${why ? 'dis' : 'pri'}" data-act="cook" data-d="${d.uid}" data-why="${esc(why)}" data-tip="Spend 1 Cook action on the ${esc(lbl)} step${chk.cost ? ' (the extra ingredient costs $' + chk.cost + ')' : ''}.">Cook${chk.cost ? ' $' + chk.cost : ''}</button></div>`;
     }
     return `<div class="step"><span>${ic}</span><span class="lbl">${esc(lbl)}</span></div>`;
   }).join('');
   return `<div class="dish ${d.sig ? 'sig' : ''}"><div class="hd"><div><div class="nm">${esc(d.name)}</div><div class="tags">${d.tags.map(tag).join('')}</div></div>${ordNote}</div>
     <div class="steps">${steps}</div>
-    <div style="text-align:right;margin-top:5px"><button class="mini" data-act="scrap" data-d="${d.uid}">scrap dish</button></div></div>`;
+    <div style="text-align:right;margin-top:5px"><button class="mini" data-act="scrap" data-d="${d.uid}" data-tip="Throw this dish away. Each cooked component counts as waste (−1 VP). Tap twice to confirm.">scrap dish</button></div></div>`;
 }
 
 function stationTile(st) {
@@ -82,14 +83,19 @@ function stationTile(st) {
   return `<div class="stn ${lvl ? '' : 'off'}"><div class="ic">${CO.SICON[st]}</div><div class="nm">${CO.SNAME[st]}</div>
     <div class="lv">${[1, 2, 3].map(l => `<b class="${l <= lvl ? 'on' : ''}"></b>`).join('')}</div>
     <div class="use">${lvl ? `${used}/${lvl} used` : 'not built'}</div>
-    ${b.ok ? `<button class="btn sm ${why ? 'dis' : ''}" style="margin-top:4px" data-act="build" data-t="${st}" data-why="${esc(why)}">${lvl ? '⬆ L' + b.level : 'Build'} $${b.cost}</button>` : ''}</div>`;
+    ${b.ok ? `<button class="btn sm ${why ? 'dis' : ''}" style="margin-top:4px" data-act="build" data-t="${st}" data-why="${esc(why)}" data-tip="${lvl ? 'Upgrade' : 'Build'} ${CO.SNAME[st]} to level ${b.level} for $${b.cost} (1 Cook action). Level = how many cooks can use it per turn${st === 'heat' ? '; Heat level also caps the dish tier you can cook' : st === 'oven' || st === 'cold' ? '; Tier-3 dishes need level 2' : ''}.">${lvl ? '⬆ L' + b.level : 'Build'} $${b.cost}</button>` : ''}</div>`;
 }
+const EXTRA_TIPS = {
+  fridge: c => `Buy a Fridge for $${c} (1 Cook action): ${CFG.FRIDGE_SLOTS} slots where components age at half speed. Also counts for Signatures.`,
+  freezer: c => `Buy a Freezer for $${c} (1 Cook action): ${CFG.FREEZER_SLOTS} slots where components stop ageing. Thawing costs a Cook action.`,
+  hire: c => `Hire a worker for $${c} (1 Cook action). They start next Shift and earn wages at Cleanup.`,
+};
 function extraTile(kind, icon, name, sub, built, cost) {
   const me = H(), myTurn = G.phase === 'turn' && CO.cur(G) === me;
   const b = CO.buildInfo(me, kind);
   const why = !myTurn ? 'Not your turn' : !b.ok ? b.reason : me.actionsLeft < 1 ? 'No Cook actions left' : me.money < b.cost ? `Need $${b.cost}` : '';
   return `<div class="stn ${built ? '' : 'off'}"><div class="ic">${icon}</div><div class="nm">${name}</div><div class="use">${sub}</div>
-    ${b.ok ? `<button class="btn sm ${why ? 'dis' : ''}" style="margin-top:4px" data-act="build" data-t="${kind}" data-why="${esc(why)}">${kind === 'hire' ? 'Hire' : 'Buy'} $${b.cost}</button>` : ''}</div>`;
+    ${b.ok ? `<button class="btn sm ${why ? 'dis' : ''}" style="margin-top:4px" data-act="build" data-t="${kind}" data-why="${esc(why)}" data-tip="${esc(EXTRA_TIPS[kind](b.cost))}">${kind === 'hire' ? 'Hire' : 'Buy'} $${b.cost}</button>` : ''}</div>`;
 }
 
 function sigCard(s) {
@@ -99,7 +105,7 @@ function sigCard(s) {
   let btn = '';
   if (s.claimedBy != null) btn = `<div class="muted"><b>Claimed by ${esc(G.players[s.claimedBy].name)}</b></div>`;
   else if (mine) btn = '<div class="muted"><b>You are cooking this!</b></div>';
-  else { const why = !myTurn ? 'Not your turn' : me.sigDone ? 'One Signature per player' : me.dishes.some(d => d.sig) ? 'Already cooking a Signature' : miss.length ? 'Needs ' + miss.join(', ') : ''; btn = `<button class="btn sm ${why ? 'dis' : 'pri'}" data-act="sig" data-id="${s.id}" data-why="${esc(why)}">Start cooking</button>`; }
+  else { const why = !myTurn ? 'Not your turn' : me.sigDone ? 'One Signature per player' : me.dishes.some(d => d.sig) ? 'Already cooking a Signature' : miss.length ? 'Needs ' + miss.join(', ') : ''; btn = `<button class="btn sm ${why ? 'dis' : 'pri'}" data-act="sig" data-id="${s.id}" data-why="${esc(why)}" data-tip="Start cooking ${esc(s.name)}. Plating it ends the game at once, so start when you're ahead.">Start cooking</button>`; }
   return `<div class="sig ${s.claimedBy != null ? 'taken' : ''}"><div class="row" style="justify-content:space-between"><b>${esc(s.name)}</b><b>⭐${s.vp} · $${s.money}</b></div>
     <div class="muted" style="font-size:11px">${esc(s.arch)} archetype</div>${chain(s.chain)}<div>${reqs}</div><div style="margin-top:5px">${btn}</div></div>`;
 }
@@ -108,7 +114,36 @@ function oppCard(p) {
   const sc = CO.score(G, p), act = G.phase === 'turn' && CO.cur(G) === p;
   return `<div class="opp ${act ? 'act' : ''}"><div class="l1"><span>${esc(p.name)} ${act ? '<span class="thinking">👨‍🍳</span>' : ''}</span><span>⭐${sc.total} · $${p.money}</span></div>
     <div class="l2">${Object.entries(p.st).filter(([, l]) => l).map(([s, l]) => CO.SICON[s] + l).join(' ')} ${p.fridge ? '🧊' : ''}${p.freezer ? '❄️' : ''} · ${p.workers.cooks}C/${p.workers.markets}M</div>
+    <div class="l2">Served ${p.delivered} · T1 ${p.servedList.filter(s => s.tier === 1).length} · T2 ${p.servedList.filter(s => s.tier === 2).length} · T3 ${p.servedList.filter(s => s.tier === 3 && !s.sig).length}</div>
     <div class="l2">${p.dishes.length} cooking · ${p.ready.length} plated · ${p.pq.length} reserved${p.sigDone ? ' · ⭐ Signature' : (p.dishes.some(d => d.sig) ? ' · <b>cooking Signature!</b>' : '')}</div></div>`;
+}
+
+function reservedPanel() {
+  const me = H(), slots = CO.depth(me), free = Math.max(0, slots - me.pq.length);
+  const empty = Array.from({ length: free }, () => `<div class="ord slot"><span>Empty slot</span><small>${me.workers.markets < 1 ? 'Needs a Marketer' : 'Reserve from the queue'}</small></div>`).join('');
+  return `<section class="panel"><h2>Reserved orders <span class="count">${me.pq.length}/${slots}</span><span class="r">Safe from other chefs</span></h2>
+    <div class="rail">${me.pq.map((c, i) => orderCard(c, i, 'pq')).join('')}${empty}</div>
+    <p class="hint">A Marketer can reserve one order per turn. Slots: 1 Marketer = 1, 2 = 2, 3+ = 3.</p></section>`;
+}
+
+// Served dishes, one stack per dish: repeats pile up behind the top card.
+function servedPanel(p) {
+  const list = p.servedList || [], stacks = new Map();
+  list.forEach((s, i) => { const st = stacks.get(s.rid) || { s, n: 0, money: 0, vp: 0, last: 0 }; st.n++; st.money += s.money; st.vp += s.vp; st.last = i; stacks.set(s.rid, st); });
+  const ordered = [...stacks.values()].sort((a, b) => (!!b.s.sig - !!a.s.sig) || (b.s.tier - a.s.tier) || (b.last - a.last));
+  const tiers = [1, 2, 3].map(t => `<span class="tc t${t}"><b>${list.filter(s => s.tier === t && !s.sig).length}</b>T${t}</span>`).join('');
+  const tags = Object.entries(p.served).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<span class="logtag">${tag(t)}<b>×${n}</b></span>`).join('');
+  const upg = Object.entries(p.evolved).map(([b, e]) => `${esc(R[b].name)} → <b>${esc(R[e].name)}</b>`).join(', ');
+  const cards = ordered.map(({ s, n, money, vp }) => `<div class="plate t${s.tier} ${s.sig ? 'sig' : ''} ${n > 1 ? 'stk' : ''} ${n > 2 ? 'stk3' : ''}">
+      ${n > 1 ? `<span class="cnt">×${n}</span>` : ''}
+      <div class="meta">${s.sig ? '⭐ SIGNATURE' : 'TIER ' + s.tier}</div>
+      <div class="nm">${esc(s.name)}</div>
+      <div class="tags">${s.tags.map(tag).join('')}</div>
+      <div class="earn"><span>$${money}</span><span>⭐${vp}</span></div></div>`).join('');
+  return `<section class="panel"><h2>Served dishes <span class="count">${list.length}</span><span class="r tiers">${tiers}</span></h2>
+    ${list.length ? `<div class="plates">${cards}</div>` : '<div class="plates-empty">Dishes you serve stack up here.</div>'}
+    ${tags ? `<div class="sublabel">Served log <span class="muted">· combos count these</span></div><div class="taglog">${tags}</div>` : ''}
+    ${upg ? `<div class="upg">🔧 Menu upgrades: ${upg}</div>` : ''}</section>`;
 }
 
 // ───────── main render
@@ -118,8 +153,6 @@ function render() {
   const sc = CO.score(G, me);
   const evs = G.events.map(e => `<div class="ev ${e.kind} ${e.claimedBy != null ? 'done' : ''}"><b>${e.kind === 'claim' ? '🎯' : '🌦️'} ${esc(e.name)}${e.claimedBy != null ? ' — ' + esc(G.players[e.claimedBy].name) : ''}</b>${esc(e.text)}</div>`).join('');
   const readyHTML = me.ready.length ? me.ready.map(d => { const has = G.queue.some(c => c.id === d.base) || me.pq.some(c => c.id === d.base); return `<span class="rdy ${has ? '' : 'nomatch'}">🍽️ ${esc(d.name)}${has ? '' : ' (no order)'}</span>`; }).join('') : '<span class="muted">Nothing plated yet.</span>';
-  const served = Object.entries(me.served).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<span class="logtag">${tag(t)}×${n}</span>`).join('') || '<span class="muted">Nothing served yet.</span>';
-  const upg = Object.entries(me.evolved).map(([b, e]) => `${R[b].name} → <b>${R[e].name}</b>`).join(', ');
   const needsAssign = G.phase === 'assign' && !me.assigned;
   $('#app').innerHTML = `<div class="checker"></div><div class="wrap">
   <div class="top"><div class="logo">COOK OFF<small>THE CHEF'S GAME</small></div>
@@ -127,40 +160,42 @@ function render() {
     <span class="pill ${G.bellRung ? 'bell' : ''}">${G.bellRung ? '🔔 Bell rung — Shift ends after this round' : '🔔 Bell quiet'}</span>
     <span class="spacer"></span><button class="btn sm" data-act="rules">Rules</button><button class="btn sm" data-act="newgame">New game</button></div>
   ${evs ? `<div class="events">${evs}</div>` : ''}
-  <div class="panel"><h2>Order queue <span class="r">tap Serve/Reserve · newest ← → oldest (leaves soon)</span></h2>
+  <section class="panel"><h2>Order queue <span class="r">Newest ← → oldest (leaves soon)</span></h2>
     <div class="rail">${G.queue.map((c, i) => orderCard(c, i, 'queue')).join('')}</div>
-    ${me.pq.length ? `<h2 style="margin-top:4px">Your reserved orders (${me.pq.length}/${CO.depth(me)}) <span class="r">safe from other chefs</span></h2><div class="rail">${me.pq.map((c, i) => orderCard(c, i, 'pq')).join('')}</div>` : `<div class="muted" style="font-size:11px">Reserved orders: 0/${CO.depth(me)} slots. A Marketer can reserve one order per turn.</div>`}
-  </div>
-  <div class="grid"><div>
-    <div class="panel"><h2>Your kitchen <span class="r">${esc(me.name)}</span></h2>
+  </section>
+  <div class="grid"><div class="col">
+    <section class="panel steel"><h2>Your kitchen <span class="r">${esc(me.name)}</span></h2>
       <div class="kbar"><span class="money">💵 $${me.money}</span><span class="pill">⭐ ${sc.total} pts</span>
-        <span class="pill" title="Cook actions left this turn">Cooks ${pips(me.workers.cooks + (myTurn ? 0 : 0), myTurn ? Math.min(me.actionsLeft, me.workers.cooks) : 0, myTurn ? Math.max(0, me.workers.cooks - me.actionsLeft) : 0)}${myTurn && me.actionsLeft > me.workers.cooks ? ' +' + (me.actionsLeft - me.workers.cooks) : ''}</span>
+        <span class="pill" title="Cook actions left this turn">Cooks ${pips(me.workers.cooks, myTurn ? Math.min(me.actionsLeft, me.workers.cooks) : 0, myTurn ? Math.max(0, me.workers.cooks - me.actionsLeft) : 0)}${myTurn && me.actionsLeft > me.workers.cooks ? ' +' + (me.actionsLeft - me.workers.cooks) : ''}</span>
         <span class="pill">🧑‍💼 ${me.workers.markets} Marketer${me.workers.markets === 1 ? '' : 's'}</span><span class="pill">👥 ${me.total}${me.pendingHire ? ' (+' + me.pendingHire + ' next Shift)' : ''}</span></div>
-      <div class="muted" style="font-size:11px;margin-bottom:8px">Orders ${sc.orders} · Combos ${sc.combos} · Events ${sc.events} · Money÷3 ${sc.money} · Waste ${sc.spoiled + sc.unsold + sc.wip + sc.unpaid}</div>
+      <div class="scoreline">Orders ${sc.orders} · Combos ${sc.combos} · Events ${sc.events} · Money÷3 ${sc.money} · Waste ${sc.spoiled + sc.unsold + sc.wip + sc.unpaid}</div>
       <div class="stations">${['prep', 'heat', 'pass', 'oven', 'cold'].map(stationTile).join('')}
         ${extraTile('fridge', '🧊', 'Fridge', me.fridge ? `${CO.stored(me, 'fridge')}/${CFG.FRIDGE_SLOTS} slots · ages ½ speed` : 'not built', me.fridge)}
         ${extraTile('freezer', '❄️', 'Freezer', me.freezer ? `${CO.stored(me, 'freezer')}/${CFG.FREEZER_SLOTS} slots · no ageing` : 'not built', me.freezer)}
         ${extraTile('hire', '🧑‍🍳', 'Hire', `${me.total + me.pendingHire}/${CFG.MAX_WORKERS} workers`, true)}</div>
-      <h2 style="margin:6px 0">Dishes in progress (${me.dishes.length}/${CFG.MAXDISH}) <span class="r"><button class="btn sm pri ${myTurn ? '' : 'dis'}" data-act="menu" data-why="Not your turn">＋ Start a dish</button></span></h2>
-      <div class="dishes">${me.dishes.length ? me.dishes.map(dishHTML).join('') : '<div class="muted">Nothing cooking. Start a dish for an open order — each step is one Cook action, and unfinished components lose freshness every turn.</div>'}</div>
-      <h2 style="margin:10px 0 6px">Plated &amp; ready to serve</h2><div class="ready">${readyHTML}</div>
-      <h2 style="margin:10px 0 4px">Served log <span class="r">${me.delivered} orders</span></h2><div>${served}</div>
-      ${upg ? `<div style="margin-top:6px;font-size:12px">🔧 Menu upgrades: ${upg}</div>` : ''}
-    </div></div>
-  <div>
+      <div class="sec"><div class="sechd"><h3>Dishes in progress <span class="count">${me.dishes.length}/${CFG.MAXDISH}</span></h3><button class="btn sm pri ${myTurn ? '' : 'dis'}" data-act="menu" data-why="Not your turn">＋ Start a dish</button></div>
+        <div class="dishes">${me.dishes.length ? me.dishes.map(dishHTML).join('') : '<div class="muted">Nothing cooking. Start a dish for an open order — each step is one Cook action, and unfinished components lose freshness every turn.</div>'}</div></div>
+      <div class="sec"><div class="sechd"><h3>Plated &amp; ready to serve</h3></div><div class="ready">${readyHTML}</div></div>
+    </section>
+    ${reservedPanel()}
+    ${servedPanel(me)}
+  </div>
+  <div class="col">
     <div class="panel"><h2>Signatures <span class="r">first claim ends the game</span></h2>${G.sigs.map(sigCard).join('')}</div>
     <div class="panel"><h2>Opponents</h2>${G.players.slice(1).map(oppCard).join('')}</div>
     <div class="panel"><h2>Kitchen log</h2><div class="log" id="log">${G.log.slice(-60).map(l => `<div class="${l.cls} ${l.pid === 0 ? 'me' : ''}">${esc(l.msg)}</div>`).join('')}</div></div>
   </div></div></div>
   <div class="bar"><div class="info">${needsAssign ? 'Assign your workers' : G.over ? 'Game over' : myTurn ? `Your turn — ${me.actionsLeft} Cook action${me.actionsLeft === 1 ? '' : 's'} left` : cp ? `<span class="thinking">👨‍🍳</span> ${esc(cp.name)} is cooking…` : ''}<small>${myTurn ? 'Cook, build, reserve, serve — then end your turn.' : 'Watch the log. You act when it\'s your turn.'}</small></div>
-    <button class="btn pri" data-act="end" ${myTurn ? '' : 'disabled'}>End turn ▸</button></div>`;
+    <button class="btn pri ${myTurn ? '' : 'dis'}" data-act="end" data-why="Not your turn">End turn ▸</button></div>`;
   const lg = $('#log'); if (lg) lg.scrollTop = lg.scrollHeight;
-  renderModal();
+  hideTip(); addTips($('#app'));
+  renderModal(); restoreTip();
 }
 
 // ───────── modals
 function renderModal() {
   const M = $('#modal');
+  hideTip();
   if (!ui.modal) { M.innerHTML = ''; return; }
   let h = '';
   const me = G && H();
@@ -190,7 +225,7 @@ function renderModal() {
         <div class="tags">${f.tags.map(tag).join('')}</div>${chain(f.chain)}<div><b>$${f.money} · ⭐${f.vp}</b> ${open ? '<b style="color:var(--sage-d)">order open</b>' : '<span class="muted">no open order</span>'}</div>
         <div class="muted" style="font-size:10px">${esc(CO.comboText(R[base].combo))}</div>
         ${chk.ok ? '' : `<div class="why">${esc(chk.reason)}</div>`}
-        <button class="btn sm ${chk.ok ? 'pri' : 'dis'}" data-act="newdish" data-b="${base}" data-why="${esc(chk.reason || '')}">Cook first step</button></div>`).join('')}</div></div>`;
+        <button class="btn sm ${chk.ok ? 'pri' : 'dis'}" data-act="newdish" data-b="${base}" data-why="${esc(chk.reason || '')}" data-tip="Start ${esc(f.name)}: cook its first step (1 Cook action).">Cook first step</button></div>`).join('')}</div></div>`;
   } else if (ui.modal === 'rules') {
     h = `<div class="card wide"><div class="row" style="justify-content:space-between"><h2>How to play</h2><button class="btn sm" data-act="close">Close</button></div>
       <p><b>Goal:</b> most points. Points = order VP + combo VP + event VP + Signature VP + (leftover $ ÷ 3) − 1 per spoiled, wasted or unsold component.</p>
@@ -215,7 +250,57 @@ function renderModal() {
       <div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">View table</button><button class="btn pri" data-act="newgame">Play again</button></div></div>`;
   }
   M.innerHTML = `<div class="modal">${h}</div>`;
+  addTips(M);
 }
+
+// ───────── tooltips (hover / keyboard focus; touch keeps using toasts)
+const TIPS = {
+  rules: 'Rules summary', newgame: 'Abandon this game and set up a new one',
+  setai: el => `Play against ${el.dataset.n} AI chef${el.dataset.n > 1 ? 's' : ''}`, start: 'Start the game',
+  mk: el => +el.dataset.d > 0 ? 'One more Marketer, one fewer Cook' : 'One fewer Marketer, one more Cook',
+  assign: 'Confirm this split and start the Shift', close: 'Close',
+  menu: 'Pick a dish and cook its first step (1 Cook action)',
+  end: "Finish your turn. Unused Cook actions are lost.",
+};
+function addTips(root) {
+  root.querySelectorAll('[data-act]').forEach(el => {
+    const g = TIPS[el.dataset.act];
+    let t = el.dataset.tip || (typeof g === 'function' ? g(el) : g) || '';
+    const why = el.classList.contains('dis') && el.dataset.why;
+    if (why && why !== t) t = t ? `${t}\nNot now: ${why}` : why;
+    if (!t) return;
+    el.dataset.tipText = t;
+    if (el.textContent.trim().length <= 2 && !el.getAttribute('aria-label')) el.setAttribute('aria-label', t);
+  });
+}
+const tipEl = document.createElement('div'); tipEl.className = 'tip'; tipEl.setAttribute('role', 'tooltip');
+let tipT = null, tipFor = null;
+function showTip(el) {
+  if (!document.body.contains(tipEl)) document.body.appendChild(tipEl);
+  tipFor = el; tipEl.textContent = el.dataset.tipText; tipEl.style.display = 'block';
+  const r = el.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight, m = 8;
+  let x = Math.max(m, Math.min(window.innerWidth - w - m, r.left + r.width / 2 - w / 2));
+  let y = r.top - h - m; if (y < m) y = r.bottom + m;
+  tipEl.style.left = x + 'px'; tipEl.style.top = y + 'px';
+}
+function hideTip() { clearTimeout(tipT); tipT = null; tipFor = null; tipEl.style.display = 'none'; }
+// Re-renders replace the hovered button, so put the tip back if the pointer is still over one.
+let ptr = null;
+function restoreTip() {
+  if (!ptr) return;
+  const t = document.elementFromPoint(ptr.x, ptr.y), el = t && t.closest('[data-tip-text]');
+  if (el) showTip(el);
+}
+document.addEventListener('pointermove', e => { ptr = e.pointerType === 'touch' ? null : { x: e.clientX, y: e.clientY }; }, { passive: true });
+document.addEventListener('pointerover', e => {
+  if (e.pointerType === 'touch') return;
+  const el = e.target.closest('[data-tip-text]'); if (el === tipFor) return;
+  hideTip(); if (el) tipT = setTimeout(() => showTip(el), 250);
+});
+document.addEventListener('pointerout', e => { if (tipFor || tipT) { const to = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('[data-tip-text]'); if (!to) hideTip(); } });
+document.addEventListener('focusin', e => { const el = e.target.closest('[data-tip-text]'); if (el) showTip(el); });
+document.addEventListener('focusout', hideTip);
+window.addEventListener('scroll', e => { const t = e.target === document ? document.documentElement : e.target; if (tipFor && t.contains && t.contains(tipFor)) hideTip(); }, true); // ignore e.g. the log auto-scrolling
 
 function toast(msg) { let t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(ui.toastT); ui.toastT = setTimeout(() => t.style.display = 'none', 2200); }
 
