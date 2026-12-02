@@ -12,6 +12,7 @@ const CFG = {
   START_COOKS: 3, START_MARKETERS: 1, // staff is permanent; Hire adds a Cook or a Marketer
   FRIDGE_SLOTS: 3, FREEZER_SLOTS: 3,
   FRIDGE_COST: 3, FREEZER_COST: 4, HIRE_COST: 4, MAX_WORKERS: 6,
+  INCOME_PER_SERVE: 1,    // permanent income: +$1 per Shift for every dish you have served
   WAGE_COOK: 1, WAGE_MKT: 2,
   COSTS: { prep: [0, 0, 5, 8], heat: [0, 0, 6, 9], pass: [0, 0, 5, 8], oven: [0, 5, 6, 8], cold: [0, 4, 5, 7] },
   SHELF: { P: 4, H: 4, S: 4, O: 5, C: 5, X: 5, FISH_P: 3 }, // turns a fresh component lasts
@@ -129,7 +130,7 @@ function newGame(opts) {
     id: i, name: pl.name, ai: !!pl.ai, money: CFG.START_MONEY, orderVP: 0, comboVP: 0, eventVP: 0, sigVP: 0,
     total: 4, pendingHire: 0, pendingCooks: 0, pendingMarkets: 0, workers: { cooks: CFG.START_COOKS, markets: CFG.START_MARKETERS },
     st: { prep: 1, heat: 1, pass: 1, oven: 0, cold: 0 }, fridge: false, freezer: false,
-    dishes: [], ready: [], pq: [], served: {}, servedList: [], once: {}, evolved: {}, spoiled: 0, delivered: 0, unpaid: 0,
+    dishes: [], ready: [], pq: [], served: {}, servedList: [], once: {}, evolved: {}, spoiled: 0, delivered: 0, unpaid: 0, income: 0,
     actionsLeft: 0, used: {}, claimed: false, extraClaims: 0, extraNext: 0, slotNext: 0, slotBonus: 0, shiftDeliveries: 0, claims: [], sigDone: null,
   }));
   G.first = opts.first || 0;
@@ -167,10 +168,12 @@ function fillQueue(G) {
   }
 }
 function queueRemove(G, idx) { G.queue.splice(idx, 1); fillQueue(G); }
+function bellLocked(G) { return G.shift === 1 && G.round === 1; } // nobody rings the bell on their very first turn
 function queueAdvance(G, times) { // conveyor: oldest card leaves the back; if it's a Dinner the rush passes and the bell rings
   for (let i = 0; i < times; i++) {
     const gone = G.queue.pop();
-    if (gone && R[gone.id].bell && !G.bellRung) { G.bellRung = true; log(G, `🔔 The rush passed: ${R[gone.id].name} aged off the queue. The bell rings!`, 'bell'); }
+    if (gone && R[gone.id].bell && !G.bellRung && bellLocked(G)) log(G, `${R[gone.id].name} aged off the queue (the bell can't ring in the first round).`, 'bell');
+    else if (gone && R[gone.id].bell && !G.bellRung) { G.bellRung = true; log(G, `🔔 The rush passed: ${R[gone.id].name} aged off the queue. The bell rings!`, 'bell'); }
     fillQueue(G);
   }
 }
@@ -236,6 +239,7 @@ function cleanup(G) {
   for (const p of G.players) {
     for (const d of p.dishes) for (const s of d.steps) { const c = s.comp; if (!c || c.bake || c.store) continue; c.fresh -= 1; if (c.fresh <= 0) { s.comp = null; p.spoiled++; log(G, `🤢 ${p.name}'s ${stepLabel(s.code)} component for ${d.name} spoiled in cleanup.`, 'bad', p.id); } }
     p.dishes = p.dishes.filter(d => d.steps.some(s => s.comp));
+    if (p.income) { p.money += p.income; log(G, `${p.name} collects $${p.income} income.`, 'good', p.id); }
     const wage = p.workers.cooks * CFG.WAGE_COOK + p.workers.markets * CFG.WAGE_MKT;
     if (p.money >= wage) { p.money -= wage; log(G, `${p.name} pays $${wage} in wages.`, '', p.id); }
     else { const short = wage - p.money; p.money = 0; p.unpaid += short; log(G, `${p.name} can't cover wages: $${short} short (−${short} VP).`, 'bad', p.id); }
@@ -380,7 +384,7 @@ function serve(G, p, dishUid, src, idx) {
   let money = form.money, vp = form.vp; const notes = [];
   if (rec.tier === 1) { vp += 1; if (G.fx.happy) { money += 1; notes.push('Happy Hour +$1'); } }
   if (rec.tier === 3 && G.fx.rush) { vp += 2; notes.push('Dinner Rush +2 VP'); }
-  p.money += money; p.orderVP += vp; p.delivered++; p.shiftDeliveries++;
+  p.money += money; p.orderVP += vp; p.delivered++; p.shiftDeliveries++; p.income += CFG.INCOME_PER_SERVE;
   p.servedList.push({ uid: dish.uid, rid: form.id, base: rec.id, name: form.name, tier: rec.tier, tags: form.tags, money, vp, shift: G.shift }); // display only
   // combos fire off the Served Log as it stood before this dish; scaling counts this dish too
   const before = Object.assign({}, p.served);
@@ -401,7 +405,8 @@ function serve(G, p, dishUid, src, idx) {
   if (rec.tier === 3) claimEvent(G, p, 'critic');
   if (form.tags.includes('COLD')) claimEvent(G, p, 'blogger');
   claimEvent(G, p, 'caterer');
-  if (rec.bell && !G.bellRung) { G.bellRung = true; log(G, `🔔 ${p.name} serves a Dinner — the bell rings! The Shift ends after this round.`, 'bell', p.id); }
+  if (rec.bell && !G.bellRung && bellLocked(G)) log(G, `🔕 ${p.name} serves a Dinner, but the bell can't ring in the first round.`, 'bell', p.id);
+  else if (rec.bell && !G.bellRung) { G.bellRung = true; log(G, `🔔 ${p.name} serves a Dinner — the bell rings! The Shift ends after this round.`, 'bell', p.id); }
   return { ok: true, money, vp, notes };
 }
 
@@ -554,6 +559,6 @@ function aiStep(G, p) {
 }
 
 root.CO = { CFG, R, BASE, SIGS, EVENTS, CODE, SNAME, SICON, ING, newGame, cur, beginTurn, endTurn, checkCook, cook, newDish, abandonDish, storeComp, thaw,
-  buildInfo, build, reserve, serve, canServe, sigStatus, startSig, score, aiStep, comboText, comboStatus, stepLabel, depth, wip, stored, formOf, needLevel, canCookChain, cap, shelfFor, endGame };
+  buildInfo, build, reserve, serve, canServe, sigStatus, startSig, score, aiStep, comboText, comboStatus, stepLabel, depth, wip, stored, formOf, needLevel, canCookChain, cap, shelfFor, endGame, bellLocked };
 if (typeof module !== 'undefined') module.exports = root.CO;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -124,7 +124,7 @@ function sigCard(s) {
 
 function oppCard(p) {
   const sc = CO.score(G, p), act = G.phase === 'turn' && CO.cur(G) === p;
-  return `<div class="opp ${act ? 'act' : ''}" data-player="${p.id}"><div class="l1"><span>${esc(p.name)} ${act ? '<span class="thinking">👨‍🍳</span>' : ''}</span><span>⭐${sc.total} · $${p.money}</span></div>
+  return `<div class="opp ${act ? 'act' : ''}" data-player="${p.id}"><div class="l1"><span>${esc(p.name)} ${act ? '<span class="thinking">👨‍🍳</span>' : ''}</span><span>⭐${sc.total} · $${p.money} · 📈$${p.income}</span></div>
     <div class="l2">${Object.entries(p.st).filter(([, l]) => l).map(([s, l]) => CO.SICON[s] + l).join(' ')} ${p.fridge ? '🧊' : ''}${p.freezer ? '❄️' : ''} · ${p.workers.cooks}C/${p.workers.markets}M</div>
     <div class="l2">Served ${p.delivered} · T1 ${p.servedList.filter(s => s.tier === 1).length} · T2 ${p.servedList.filter(s => s.tier === 2).length} · T3 ${p.servedList.filter(s => s.tier === 3 && !s.sig).length}</div>
     <div class="l2">${p.dishes.length} cooking · ${p.ready.length} plated · ${p.pq.length} reserved${p.sigDone ? ' · ⭐ Signature' : (p.dishes.some(d => d.sig) ? ' · <b>cooking Signature!</b>' : '')}</div></div>`;
@@ -172,7 +172,7 @@ function render() {
   $('#app').innerHTML = `<div class="checker"></div><div class="wrap">
   <div class="top"><div class="logo">COOK OFF<small>THE CHEF'S GAME</small></div>
     <span class="pill">Shift ${G.shift}/${CFG.MAX_SHIFTS}</span><span class="pill">Round ${G.round}</span>
-    <span class="pill ${G.bellRung ? 'bell' : ''}">${G.bellRung ? '🔔 Bell rung — Shift ends after this round' : '🔔 Bell quiet'}</span>
+    <span class="pill ${G.bellRung ? 'bell' : ''}">${G.bellRung ? '🔔 Bell rung — Shift ends after this round' : CO.bellLocked(G) ? '🔕 Bell locked this round' : '🔔 Bell quiet'}</span>
     <span class="spacer"></span><button class="btn sm" data-act="rules">Rules</button><button class="btn sm" data-act="newgame">New game</button></div>
   ${evs ? `<div class="events">${evs}</div>` : ''}
   <section class="panel"><h2>Order queue <span class="r">Newest ← → oldest (leaves soon)</span></h2>
@@ -182,7 +182,7 @@ function render() {
     <section class="panel steel"><h2>Your kitchen <span class="r">${esc(me.name)}</span></h2>
       <div class="kbar"><span class="money">💵 $${me.money}</span><span class="pill">⭐ ${sc.total} pts</span>
         <span class="pill" title="Cook actions left this turn">Cooks ${pips(me.workers.cooks, myTurn ? Math.min(me.actionsLeft, me.workers.cooks) : 0, myTurn ? Math.max(0, me.workers.cooks - me.actionsLeft) : 0)}${myTurn && me.actionsLeft > me.workers.cooks ? ' +' + (me.actionsLeft - me.workers.cooks) : ''}</span>
-        <span class="pill">🧑‍💼 ${me.workers.markets} Marketer${me.workers.markets === 1 ? '' : 's'}</span><span class="pill">👥 ${me.total}${me.pendingHire ? ' (+' + me.pendingHire + ' next Shift)' : ''}</span></div>
+        <span class="pill">🧑‍💼 ${me.workers.markets} Marketer${me.workers.markets === 1 ? '' : 's'}</span><span class="pill">👥 ${me.total}${me.pendingHire ? ' (+' + me.pendingHire + ' next Shift)' : ''}</span><span class="pill" data-tip="Income: +$${CFG.INCOME_PER_SERVE} per Shift for every dish you've served, paid at Cleanup before wages.">📈 +$${me.income}/Shift</span></div>
       <div class="scoreline">Orders ${sc.orders} · Combos ${sc.combos} · Events ${sc.events} · Money÷3 ${sc.money} · Waste ${sc.spoiled + sc.unsold + sc.wip + sc.unpaid}</div>
       <div class="stations">${['prep', 'heat', 'pass', 'oven', 'cold'].map(stationTile).join('')}
         ${extraTile('fridge', '🧊', 'Fridge', me.fridge ? `${CO.stored(me, 'fridge')}/${CFG.FRIDGE_SLOTS} slots · ages ½ speed` : 'not built', me.fridge)}
@@ -271,7 +271,8 @@ function renderModal() {
       <li><b>Serve</b> a plated dish to a matching order for money + VP. Combos fire off your Served Log.</li>
       <li><b>Ingredients</b> are free, except extra "＋Dairy / ＋Meat…" steps which cost $1.</li></ul>
       <h3>Shifts &amp; the bell</h3><ul><li>Serving a <b>Dinner 🔔</b> rings the bell. The Shift ends when the current round finishes. If a Dinner reaches the end of the queue it auto-rings.</li>
-      <li><b>Cleanup:</b> extra spoilage, wages, queue refresh, new hires join, first player rotates.</li></ul>
+      <li><b>Cleanup:</b> extra spoilage, collect income (+$${CFG.INCOME_PER_SERVE} per Shift for every dish you've served so far), pay wages, queue refresh, new hires join, first player rotates.</li>
+      <li>The bell can't ring in the game's first round, so everyone gets a first turn.</li></ul>
       <h3>Freshness &amp; storage</h3><ul><li>🧊 Fridge: components age at half speed. ❄️ Freezer: no ageing; thaw (free) before the dish's last step. ♨ Oven: load now, ready next turn.</li></ul>
       <h3>Combos &amp; evolution</h3><ul><li><b>Evolution:</b> serve the dish after its trigger category is in your log to permanently upgrade it. <b>One-shot</b>, <b>Scaling</b> and <b>Tempo</b> (T3 only) as printed on each card.</li></ul>
       <h3>The end</h3><ul><li>The first <b>Signature</b> plated ends the game instantly. Claim only when you're ahead! Each needs two high-level stations and cold storage.</li>
@@ -356,7 +357,7 @@ function playerPreviewHTML(pid) {
     ${list.length ? `<div class="plates">${cards}</div>` : '<div class="plates-empty">Nothing served yet.</div>'}
     ${tags ? `<div class="pv-sec">Served log</div><div class="taglog">${tags}</div>` : ''}
     ${upg ? `<div class="upg">🔧 ${upg}</div>` : ''}
-    <div class="pv-sec">Staff</div><div class="l2">${p.workers.cooks} Cooks · ${p.workers.markets} Marketer${p.workers.markets === 1 ? '' : 's'}${p.pendingHire ? ` (+${p.pendingHire} next Shift)` : ''}</div></div>`;
+    <div class="pv-sec">Income</div><div class="l2">+$${p.income} per Shift</div><div class="pv-sec">Staff</div><div class="l2">${p.workers.cooks} Cooks · ${p.workers.markets} Marketer${p.workers.markets === 1 ? '' : 's'}${p.pendingHire ? ` (+${p.pendingHire} next Shift)` : ''}</div></div>`;
 }
 function previewHTML(id) {
   const me = H();
