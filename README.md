@@ -15,6 +15,7 @@ The whole game is a single self-contained `index.html` with no network calls, se
 2. **Take turns.** On your turn:
    - **Components age.** Every unfinished component loses 1 freshness and spoils at 0. A 🧊 Fridge halves ageing, a ❄️ Freezer stops it (thawing costs an action), and ♨ Oven steps are ready next turn.
    - **Cook actions** (one per Cook): cook the next step of a dish, build or upgrade a station, buy a Fridge or Freezer, or hire. A station's level is how many cooks can use it per turn. Heat level gates dish tier (Tier 2 needs Heat 2, Tier 3 needs Heat 3).
+   - **Starting a dish:** you may only start a dish that matches one of your reserved orders or an order in the shared queue.
    - **Marketers** reserve one order per turn into your private queue. Tier-3 orders need 3 Marketers.
    - **Serve** a plated dish to a matching order for money and VP. Combos trigger off your Served Log: Evolution, One-shot, Scaling and Tempo.
 3. **The bell.** Serving a 🔔 Dinner rings the bell, and the Shift ends after that round. A Dinner that ages off the end of the queue rings it too.
