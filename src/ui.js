@@ -29,7 +29,7 @@ function orderCard(card, i, src) {
     acts += `<button class="btn sm ${why ? 'dis' : ''}" data-act="reserve" data-i="${i}" data-why="${esc(why)}" data-tip="Move this order into your reserved queue so other chefs can't take it. One reserve per turn; needs a Marketer.">Reserve</button>`;
   }
   const old = src === 'queue' && i >= CFG.QSIZE - 2;
-  return `<div class="ord t${r.tier} ${r.bell ? 'bell' : ''} ${old ? 'old' : ''}">
+  return `<div class="ord t${r.tier} ${r.bell ? 'bell' : ''} ${old ? 'old' : ''}" data-card="${card.id}">
     ${old ? '<span class="leaving">leaving</span>' : ''}
     <div class="meta"><span>TIER ${r.tier}</span><span>${r.bell ? '🔔 DINNER' : ''}</span></div>
     <div class="nm">${esc(r.name)}</div>
@@ -71,7 +71,7 @@ function dishHTML(d) {
     }
     return `<div class="step"><span>${ic}</span><span class="lbl">${esc(lbl)}</span></div>`;
   }).join('');
-  return `<div class="dish ${d.sig ? 'sig' : ''}"><div class="hd"><div><div class="nm">${esc(d.name)}</div><div class="tags">${d.tags.map(tag).join('')}</div></div>${ordNote}</div>
+  return `<div class="dish ${d.sig ? 'sig' : ''}" data-card="${d.sig ? d.sigId : d.rid}"><div class="hd"><div><div class="nm">${esc(d.name)}</div><div class="tags">${d.tags.map(tag).join('')}</div></div>${ordNote}</div>
     <div class="steps">${steps}</div>
     <div style="text-align:right;margin-top:5px"><button class="mini" data-act="scrap" data-d="${d.uid}" data-tip="Throw this dish away. Each cooked component counts as waste (−1 VP). Tap twice to confirm.">scrap dish</button></div></div>`;
 }
@@ -106,7 +106,7 @@ function sigCard(s) {
   if (s.claimedBy != null) btn = `<div class="muted"><b>Claimed by ${esc(G.players[s.claimedBy].name)}</b></div>`;
   else if (mine) btn = '<div class="muted"><b>You are cooking this!</b></div>';
   else { const why = !myTurn ? 'Not your turn' : me.sigDone ? 'One Signature per player' : me.dishes.some(d => d.sig) ? 'Already cooking a Signature' : miss.length ? 'Needs ' + miss.join(', ') : ''; btn = `<button class="btn sm ${why ? 'dis' : 'pri'}" data-act="sig" data-id="${s.id}" data-why="${esc(why)}" data-tip="Start cooking ${esc(s.name)}. Plating it ends the game at once, so start when you're ahead.">Start cooking</button>`; }
-  return `<div class="sig ${s.claimedBy != null ? 'taken' : ''}"><div class="row" style="justify-content:space-between"><b>${esc(s.name)}</b><b>⭐${s.vp} · $${s.money}</b></div>
+  return `<div class="sig ${s.claimedBy != null ? 'taken' : ''}" data-card="${s.id}"><div class="row" style="justify-content:space-between"><b>${esc(s.name)}</b><b>⭐${s.vp} · $${s.money}</b></div>
     <div class="muted" style="font-size:11px">${esc(s.arch)} archetype</div>${chain(s.chain)}<div>${reqs}</div><div style="margin-top:5px">${btn}</div></div>`;
 }
 
@@ -134,7 +134,7 @@ function servedPanel(p) {
   const tiers = [1, 2, 3].map(t => `<span class="tc t${t}"><b>${list.filter(s => s.tier === t && !s.sig).length}</b>T${t}</span>`).join('');
   const tags = Object.entries(p.served).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<span class="logtag">${tag(t)}<b>×${n}</b></span>`).join('');
   const upg = Object.entries(p.evolved).map(([b, e]) => `${esc(R[b].name)} → <b>${esc(R[e].name)}</b>`).join(', ');
-  const cards = ordered.map(({ s, n, money, vp }) => `<div class="plate t${s.tier} ${s.sig ? 'sig' : ''} ${n > 1 ? 'stk' : ''} ${n > 2 ? 'stk3' : ''}">
+  const cards = ordered.map(({ s, n, money, vp }) => `<div class="plate t${s.tier} ${s.sig ? 'sig' : ''} ${n > 1 ? 'stk' : ''} ${n > 2 ? 'stk3' : ''}" data-card="${s.rid}">
       ${n > 1 ? `<span class="cnt">×${n}</span>` : ''}
       <div class="meta">${s.sig ? '⭐ SIGNATURE' : 'TIER ' + s.tier}</div>
       <div class="nm">${esc(s.name)}</div>
@@ -189,7 +189,7 @@ function render() {
     <button class="btn pri ${myTurn ? '' : 'dis'}" data-act="end" data-why="Not your turn">End turn ▸</button></div>`;
   const lg = $('#log'); if (lg) lg.scrollTop = lg.scrollHeight;
   hideTip(); addTips($('#app'));
-  renderModal(); restoreTip();
+  renderModal(); restoreTip(); pvCheck();
 }
 
 // ───────── modals
@@ -238,7 +238,7 @@ function renderModal() {
       if (it.busy) parts.push(`<span class="src busy" data-tip="You already have this dish cooking or plated.">🍳 ${it.busy} already on the go</span>`);
       return `<div class="srcs">${parts.join('')}</div>`;
     };
-    const card = it => { const { f, base, chk } = it; return `<div class="mi ${it.src}"><div class="row" style="justify-content:space-between"><span class="nm">${esc(f.name)}</span><span>T${f.tier}${R[base].bell ? ' 🔔' : ''}</span></div>
+    const card = it => { const { f, base, chk } = it; return `<div class="mi ${it.src}" data-card="${f.id}"><div class="row" style="justify-content:space-between"><span class="nm">${esc(f.name)}</span><span>T${f.tier}${R[base].bell ? ' 🔔' : ''}</span></div>
         ${srcBadge(it)}
         <div class="tags">${f.tags.map(tag).join('')}</div>${chain(f.chain)}<div><b>$${f.money} · ⭐${f.vp}</b></div>
         <div class="muted" style="font-size:10px">${esc(CO.comboText(R[base].combo))}</div>
@@ -277,7 +277,7 @@ function renderModal() {
       <div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">View table</button><button class="btn pri" data-act="newgame">Play again</button></div></div>`;
   }
   M.innerHTML = `<div class="modal">${h}</div>`;
-  addTips(M);
+  addTips(M); pvCheck();
 }
 
 // ───────── tooltips (hover / keyboard focus; touch keeps using toasts)
@@ -328,6 +328,76 @@ document.addEventListener('pointerout', e => { if (tipFor || tipT) { const to = 
 document.addEventListener('focusin', e => { const el = e.target.closest('[data-tip-text]'); if (el) showTip(el); });
 document.addEventListener('focusout', hideTip);
 window.addEventListener('scroll', e => { const t = e.target === document ? document.documentElement : e.target; if (tipFor && t.contains && t.contains(tipFor)) hideTip(); }, true); // ignore e.g. the log auto-scrolling
+
+// ───────── big card preview (hover a recipe card for 1s; not on touch)
+function whereOpen(base) {
+  const me = H(), out = [];
+  const pq = me.pq.filter(c => c.id === base).length;
+  if (pq) out.push(`<span class="src pq">📌 Reserved${pq > 1 ? ' ×' + pq : ''}</span>`);
+  const qi = G.queue.map((c, i) => c.id === base ? i + 1 : 0).filter(Boolean);
+  if (qi.length) out.push(`<span class="src q">🧾 Queue · slot ${qi.join(', ')}</span>`);
+  return out.length ? out.join('') : '<span class="src none">No open order</span>';
+}
+function previewHTML(id) {
+  const me = H();
+  const sig = G.sigs.find(x => x.id === id);
+  if (sig) {
+    const reqs = Object.entries(sig.req).map(([st, l]) => `<span class="req ${me.st[st] >= l ? 'ok' : 'no'}">${CO.SICON[st]} ${CO.SNAME[st]} L${l}</span>`).join('') + `<span class="req ${me.fridge || me.freezer ? 'ok' : 'no'}">🧊 Fridge/Freezer</span>`;
+    return `<div class="pv-band sig"></div><div class="pv-body"><div class="pv-meta">⭐ SIGNATURE · ${esc(sig.arch)}</div><div class="pv-nm">${esc(sig.name)}</div>
+      <div class="tags">${sig.tags.map(tag).join('')}</div>
+      <div class="pv-sec">Steps</div>${chain(sig.chain)}
+      <div class="pv-rew"><span>$${sig.money}</span><span>⭐${sig.vp}</span></div>
+      <div class="pv-sec">Requires</div><div>${reqs}</div>
+      <p class="pv-note">Plating it ends the game at once. One Signature per player.${sig.claimedBy != null ? ` <b>Claimed by ${esc(G.players[sig.claimedBy].name)}.</b>` : ''}</p></div>`;
+  }
+  const r = R[id]; if (!r) return '';
+  const base = R[r.base], mine = CO.formOf(me, r.base);
+  const stations = [...new Set(r.chain.filter(c => c[0] !== '+').map(c => CO.CODE[c]))];
+  const gates = stations.map(st => { const need = CO.gate(st, r.tier); return `<span class="req ${me.st[st] >= need ? 'ok' : 'no'}">${CO.SICON[st]} ${CO.SNAME[st]} L${need}</span>`; }).join('');
+  const extras = r.chain.filter(c => c[0] === '+').length;
+  const c = base.combo;
+  let evo = '';
+  if (c && c.t === 'evo') { const e = R[c.to]; evo = `<div class="pv-sec">Evolves into</div><div class="pv-evo"><b>${esc(e.name)}</b> · $${e.money} · ⭐${e.vp}<br>${chain(e.chain)}</div>`; }
+  return `<div class="pv-band t${r.tier}"></div><div class="pv-body">
+    <div class="pv-meta">TIER ${r.tier}${base.bell ? ' · 🔔 DINNER' : ''}${r.evolved ? ' · EVOLVED' : ''}</div>
+    <div class="pv-nm">${esc(r.name)}</div>
+    <div class="tags">${r.tags.map(tag).join('')}</div>
+    <div class="pv-sec">Steps <span class="muted">· ${r.chain.length} Cook action${r.chain.length > 1 ? 's' : ''}${extras ? ` · $${extras} for extra ingredient${extras > 1 ? 's' : ''}` : ''}</span></div>${chain(r.chain)}
+    <div class="pv-rew"><span>$${r.money}</span><span>⭐${r.vp}</span>${r.tier === 1 ? '<small>+1 VP Tier-1 bonus</small>' : ''}</div>
+    ${c ? `<div class="pv-sec">Combo</div><p class="pv-combo">${esc(CO.comboText(c))}</p>` : ''}
+    ${evo}
+    ${mine.id !== r.id ? `<p class="pv-note">Your menu is upgraded: you cook <b>${esc(mine.name)}</b> ($${mine.money} · ⭐${mine.vp}).</p>` : ''}
+    ${r.evolved ? `<p class="pv-note">Upgraded from ${esc(base.name)}; it fills ${esc(base.name)} orders.</p>` : ''}
+    <div class="pv-sec">Station levels needed</div><div>${gates}</div>
+    <div class="pv-sec">Orders</div><div class="srcs">${whereOpen(r.base)}</div>
+  </div>`;
+}
+const pvEl = document.createElement('div'); pvEl.className = 'pv'; pvEl.setAttribute('aria-hidden', 'true');
+const pv = { id: null, t: null, shown: false };
+function hidePv() { clearTimeout(pv.t); pv.t = null; pv.id = null; pv.shown = false; pvEl.style.display = 'none'; }
+function placePv(el) {
+  const r = el.getBoundingClientRect(), w = pvEl.offsetWidth, h = pvEl.offsetHeight, m = 12, W = window.innerWidth, Hh = window.innerHeight;
+  let x = r.right + m; if (x + w > W - m) x = r.left - w - m; if (x < m) x = Math.max(m, Math.min(W - w - m, r.left + r.width / 2 - w / 2));
+  let y = Math.max(m, Math.min(Hh - h - m, r.top + r.height / 2 - h / 2));
+  pvEl.style.left = x + 'px'; pvEl.style.top = y + 'px';
+}
+function showPv(el) {
+  const html = G && previewHTML(el.dataset.card); if (!html) return;
+  if (!document.body.contains(pvEl)) document.body.appendChild(pvEl);
+  pvEl.innerHTML = html; pvEl.style.display = 'block'; pv.shown = true; placePv(el);
+}
+// Called on pointer move, scroll and after every render: the card under the pointer decides.
+function pvCheck() {
+  if (!ptr || !G) { hidePv(); return; }
+  const t = document.elementFromPoint(ptr.x, ptr.y), el = t && t.closest('[data-card]');
+  const id = el ? el.dataset.card : null;
+  if (id !== pv.id) { hidePv(); pv.id = id; if (el) pv.t = setTimeout(() => { const now = document.elementFromPoint(ptr.x, ptr.y); const e2 = now && now.closest('[data-card]'); if (e2 && e2.dataset.card === pv.id) showPv(e2); }, 1000); }
+  else if (pv.shown && el) placePv(el);
+}
+document.addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; pvCheck(); }, { passive: true });
+document.documentElement.addEventListener('pointerleave', () => { ptr = null; hidePv(); });
+document.addEventListener('pointerdown', hidePv);
+window.addEventListener('scroll', () => { if (pv.id) pvCheck(); }, true);
 
 function toast(msg) { let t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(ui.toastT); ui.toastT = setTimeout(() => t.style.display = 'none', 2200); }
 
