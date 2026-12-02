@@ -13,10 +13,10 @@ jobs:
         with:
           node-version: 20
 
-      - name: index.html is up to date with src/
+      - name: index.html and src/cards.js are up to date
         run: |
           node scripts/build.js
-          git diff --exit-code -- index.html || { echo "::error::index.html is stale. Run 'npm run build' and commit it."; exit 1; }
+          git diff --exit-code -- index.html src/cards.js || { echo "::error::index.html or src/cards.js is stale. Run 'npm run build' and commit them."; exit 1; }
 
       - name: Simulate 2 AIs
         run: node scripts/sim.js 100 2
