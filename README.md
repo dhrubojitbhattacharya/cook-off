@@ -11,15 +11,16 @@ The whole game is a single self-contained `index.html` with no network calls, se
 > Points = order VP + combo VP + event VP + Signature VP + (leftover $ ÷ 3) − 1 per spoiled, scrapped, unsold or unfinished component − unpaid wages.
 
 **Each Shift**
-1. **Assign workers.** Split your staff into **Cooks** (kitchen actions) and **Marketers** (reserve orders, serve walk-ins from the shared queue). Wages at Cleanup are $1 per Cook and $2 per Marketer.
+1. **Staff.** You start with 3 **Cooks** (kitchen actions) and 1 **Marketer** (reserves orders, serves walk-ins from the shared queue). Hiring adds a Cook or a Marketer, who joins next Shift; Marketers are permanent. Wages at Cleanup are $1 per Cook and $2 per Marketer.
 2. **Take turns.** On your turn:
-   - **Components age.** Every unfinished component loses 1 freshness and spoils at 0. A 🧊 Fridge halves ageing, a ❄️ Freezer stops it (thawing costs an action), and ♨ Oven steps are ready next turn.
+   - **Components age.** Every unfinished component loses 1 freshness and spoils at 0. A 🧊 Fridge halves ageing, a ❄️ Freezer stops it (thawing is free, but needed before the dish's last step), and ♨ Oven steps are ready next turn.
+   - **One cook per dish per turn:** each dish can take at most one step per turn.
    - **Cook actions** (one per Cook): cook the next step of a dish, build or upgrade a station, buy a Fridge or Freezer, or hire. A station's level is how many cooks can use it per turn. Each card prints its **station gate**: "start" means any built station, "Heat L3" needs Heat level 3.
    - **Starting a dish:** you may only start a dish that matches one of your reserved orders or an order in the shared queue.
    - **Marketers** reserve one order per turn into your private queue. Tier-3 orders need 3 Marketers.
    - **Serve** a plated dish to a matching order for money and VP. Combos trigger off your Served Log: Evolution, One-shot, Scaling and Tempo.
-3. **The bell.** Serving a 🔔 Dinner rings the bell, and the Shift ends after that round. A Dinner that ages off the end of the queue rings it too.
-4. **Cleanup.** Extra spoilage, wages, queue refresh. The first player rotates.
+3. **The bell.** It can't ring in the game's first round, so every player gets a first turn. Serving a 🔔 Dinner rings the bell, and the Shift ends after that round. A Dinner that ages off the end of the queue rings it too.
+4. **Cleanup.** Extra spoilage, then **income**: +$1 per Shift for every dish you have served so far (a permanent track). Then wages and a queue refresh; new hires join and the first player rotates.
 
 **Game end:** the first **Signature** plated ends the game immediately. Each one needs two high-level stations plus a Fridge or Freezer. House rule for this build: the game also ends after Shift 8 (`CFG.MAX_SHIFTS`).
 
