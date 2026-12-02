@@ -108,7 +108,36 @@ function oppCard(p) {
   const sc = CO.score(G, p), act = G.phase === 'turn' && CO.cur(G) === p;
   return `<div class="opp ${act ? 'act' : ''}"><div class="l1"><span>${esc(p.name)} ${act ? '<span class="thinking">👨‍🍳</span>' : ''}</span><span>⭐${sc.total} · $${p.money}</span></div>
     <div class="l2">${Object.entries(p.st).filter(([, l]) => l).map(([s, l]) => CO.SICON[s] + l).join(' ')} ${p.fridge ? '🧊' : ''}${p.freezer ? '❄️' : ''} · ${p.workers.cooks}C/${p.workers.markets}M</div>
+    <div class="l2">Served ${p.delivered} · T1 ${p.servedList.filter(s => s.tier === 1).length} · T2 ${p.servedList.filter(s => s.tier === 2).length} · T3 ${p.servedList.filter(s => s.tier === 3 && !s.sig).length}</div>
     <div class="l2">${p.dishes.length} cooking · ${p.ready.length} plated · ${p.pq.length} reserved${p.sigDone ? ' · ⭐ Signature' : (p.dishes.some(d => d.sig) ? ' · <b>cooking Signature!</b>' : '')}</div></div>`;
+}
+
+function reservedPanel() {
+  const me = H(), slots = CO.depth(me), free = Math.max(0, slots - me.pq.length);
+  const empty = Array.from({ length: free }, () => `<div class="ord slot"><span>Empty slot</span><small>${me.workers.markets < 1 ? 'Needs a Marketer' : 'Reserve from the queue'}</small></div>`).join('');
+  return `<section class="panel"><h2>Reserved orders <span class="count">${me.pq.length}/${slots}</span><span class="r">Safe from other chefs</span></h2>
+    <div class="rail">${me.pq.map((c, i) => orderCard(c, i, 'pq')).join('')}${empty}</div>
+    <p class="hint">A Marketer can reserve one order per turn. Slots: 1 Marketer = 1, 2 = 2, 3+ = 3.</p></section>`;
+}
+
+// Served dishes, one stack per dish: repeats pile up behind the top card.
+function servedPanel(p) {
+  const list = p.servedList || [], stacks = new Map();
+  list.forEach((s, i) => { const st = stacks.get(s.rid) || { s, n: 0, money: 0, vp: 0, last: 0 }; st.n++; st.money += s.money; st.vp += s.vp; st.last = i; stacks.set(s.rid, st); });
+  const ordered = [...stacks.values()].sort((a, b) => (!!b.s.sig - !!a.s.sig) || (b.s.tier - a.s.tier) || (b.last - a.last));
+  const tiers = [1, 2, 3].map(t => `<span class="tc t${t}"><b>${list.filter(s => s.tier === t && !s.sig).length}</b>T${t}</span>`).join('');
+  const tags = Object.entries(p.served).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<span class="logtag">${tag(t)}<b>×${n}</b></span>`).join('');
+  const upg = Object.entries(p.evolved).map(([b, e]) => `${esc(R[b].name)} → <b>${esc(R[e].name)}</b>`).join(', ');
+  const cards = ordered.map(({ s, n, money, vp }) => `<div class="plate t${s.tier} ${s.sig ? 'sig' : ''} ${n > 1 ? 'stk' : ''} ${n > 2 ? 'stk3' : ''}">
+      ${n > 1 ? `<span class="cnt">×${n}</span>` : ''}
+      <div class="meta">${s.sig ? '⭐ SIGNATURE' : 'TIER ' + s.tier}</div>
+      <div class="nm">${esc(s.name)}</div>
+      <div class="tags">${s.tags.map(tag).join('')}</div>
+      <div class="earn"><span>$${money}</span><span>⭐${vp}</span></div></div>`).join('');
+  return `<section class="panel"><h2>Served dishes <span class="count">${list.length}</span><span class="r tiers">${tiers}</span></h2>
+    ${list.length ? `<div class="plates">${cards}</div>` : '<div class="plates-empty">Dishes you serve stack up here.</div>'}
+    ${tags ? `<div class="sublabel">Served log <span class="muted">· combos count these</span></div><div class="taglog">${tags}</div>` : ''}
+    ${upg ? `<div class="upg">🔧 Menu upgrades: ${upg}</div>` : ''}</section>`;
 }
 
 // ───────── main render
@@ -118,8 +147,6 @@ function render() {
   const sc = CO.score(G, me);
   const evs = G.events.map(e => `<div class="ev ${e.kind} ${e.claimedBy != null ? 'done' : ''}"><b>${e.kind === 'claim' ? '🎯' : '🌦️'} ${esc(e.name)}${e.claimedBy != null ? ' — ' + esc(G.players[e.claimedBy].name) : ''}</b>${esc(e.text)}</div>`).join('');
   const readyHTML = me.ready.length ? me.ready.map(d => { const has = G.queue.some(c => c.id === d.base) || me.pq.some(c => c.id === d.base); return `<span class="rdy ${has ? '' : 'nomatch'}">🍽️ ${esc(d.name)}${has ? '' : ' (no order)'}</span>`; }).join('') : '<span class="muted">Nothing plated yet.</span>';
-  const served = Object.entries(me.served).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<span class="logtag">${tag(t)}×${n}</span>`).join('') || '<span class="muted">Nothing served yet.</span>';
-  const upg = Object.entries(me.evolved).map(([b, e]) => `${R[b].name} → <b>${R[e].name}</b>`).join(', ');
   const needsAssign = G.phase === 'assign' && !me.assigned;
   $('#app').innerHTML = `<div class="checker"></div><div class="wrap">
   <div class="top"><div class="logo">COOK OFF<small>THE CHEF'S GAME</small></div>
@@ -127,27 +154,27 @@ function render() {
     <span class="pill ${G.bellRung ? 'bell' : ''}">${G.bellRung ? '🔔 Bell rung — Shift ends after this round' : '🔔 Bell quiet'}</span>
     <span class="spacer"></span><button class="btn sm" data-act="rules">Rules</button><button class="btn sm" data-act="newgame">New game</button></div>
   ${evs ? `<div class="events">${evs}</div>` : ''}
-  <div class="panel"><h2>Order queue <span class="r">tap Serve/Reserve · newest ← → oldest (leaves soon)</span></h2>
+  <section class="panel"><h2>Order queue <span class="r">Newest ← → oldest (leaves soon)</span></h2>
     <div class="rail">${G.queue.map((c, i) => orderCard(c, i, 'queue')).join('')}</div>
-    ${me.pq.length ? `<h2 style="margin-top:4px">Your reserved orders (${me.pq.length}/${CO.depth(me)}) <span class="r">safe from other chefs</span></h2><div class="rail">${me.pq.map((c, i) => orderCard(c, i, 'pq')).join('')}</div>` : `<div class="muted" style="font-size:11px">Reserved orders: 0/${CO.depth(me)} slots. A Marketer can reserve one order per turn.</div>`}
-  </div>
-  <div class="grid"><div>
-    <div class="panel"><h2>Your kitchen <span class="r">${esc(me.name)}</span></h2>
+  </section>
+  <div class="grid"><div class="col">
+    <section class="panel"><h2>Your kitchen <span class="r">${esc(me.name)}</span></h2>
       <div class="kbar"><span class="money">💵 $${me.money}</span><span class="pill">⭐ ${sc.total} pts</span>
-        <span class="pill" title="Cook actions left this turn">Cooks ${pips(me.workers.cooks + (myTurn ? 0 : 0), myTurn ? Math.min(me.actionsLeft, me.workers.cooks) : 0, myTurn ? Math.max(0, me.workers.cooks - me.actionsLeft) : 0)}${myTurn && me.actionsLeft > me.workers.cooks ? ' +' + (me.actionsLeft - me.workers.cooks) : ''}</span>
+        <span class="pill" title="Cook actions left this turn">Cooks ${pips(me.workers.cooks, myTurn ? Math.min(me.actionsLeft, me.workers.cooks) : 0, myTurn ? Math.max(0, me.workers.cooks - me.actionsLeft) : 0)}${myTurn && me.actionsLeft > me.workers.cooks ? ' +' + (me.actionsLeft - me.workers.cooks) : ''}</span>
         <span class="pill">🧑‍💼 ${me.workers.markets} Marketer${me.workers.markets === 1 ? '' : 's'}</span><span class="pill">👥 ${me.total}${me.pendingHire ? ' (+' + me.pendingHire + ' next Shift)' : ''}</span></div>
-      <div class="muted" style="font-size:11px;margin-bottom:8px">Orders ${sc.orders} · Combos ${sc.combos} · Events ${sc.events} · Money÷3 ${sc.money} · Waste ${sc.spoiled + sc.unsold + sc.wip + sc.unpaid}</div>
+      <div class="scoreline">Orders ${sc.orders} · Combos ${sc.combos} · Events ${sc.events} · Money÷3 ${sc.money} · Waste ${sc.spoiled + sc.unsold + sc.wip + sc.unpaid}</div>
       <div class="stations">${['prep', 'heat', 'pass', 'oven', 'cold'].map(stationTile).join('')}
         ${extraTile('fridge', '🧊', 'Fridge', me.fridge ? `${CO.stored(me, 'fridge')}/${CFG.FRIDGE_SLOTS} slots · ages ½ speed` : 'not built', me.fridge)}
         ${extraTile('freezer', '❄️', 'Freezer', me.freezer ? `${CO.stored(me, 'freezer')}/${CFG.FREEZER_SLOTS} slots · no ageing` : 'not built', me.freezer)}
         ${extraTile('hire', '🧑‍🍳', 'Hire', `${me.total + me.pendingHire}/${CFG.MAX_WORKERS} workers`, true)}</div>
-      <h2 style="margin:6px 0">Dishes in progress (${me.dishes.length}/${CFG.MAXDISH}) <span class="r"><button class="btn sm pri ${myTurn ? '' : 'dis'}" data-act="menu" data-why="Not your turn">＋ Start a dish</button></span></h2>
-      <div class="dishes">${me.dishes.length ? me.dishes.map(dishHTML).join('') : '<div class="muted">Nothing cooking. Start a dish for an open order — each step is one Cook action, and unfinished components lose freshness every turn.</div>'}</div>
-      <h2 style="margin:10px 0 6px">Plated &amp; ready to serve</h2><div class="ready">${readyHTML}</div>
-      <h2 style="margin:10px 0 4px">Served log <span class="r">${me.delivered} orders</span></h2><div>${served}</div>
-      ${upg ? `<div style="margin-top:6px;font-size:12px">🔧 Menu upgrades: ${upg}</div>` : ''}
-    </div></div>
-  <div>
+      <div class="sec"><div class="sechd"><h3>Dishes in progress <span class="count">${me.dishes.length}/${CFG.MAXDISH}</span></h3><button class="btn sm pri ${myTurn ? '' : 'dis'}" data-act="menu" data-why="Not your turn">＋ Start a dish</button></div>
+        <div class="dishes">${me.dishes.length ? me.dishes.map(dishHTML).join('') : '<div class="muted">Nothing cooking. Start a dish for an open order — each step is one Cook action, and unfinished components lose freshness every turn.</div>'}</div></div>
+      <div class="sec"><div class="sechd"><h3>Plated &amp; ready to serve</h3></div><div class="ready">${readyHTML}</div></div>
+    </section>
+    ${reservedPanel()}
+    ${servedPanel(me)}
+  </div>
+  <div class="col">
     <div class="panel"><h2>Signatures <span class="r">first claim ends the game</span></h2>${G.sigs.map(sigCard).join('')}</div>
     <div class="panel"><h2>Opponents</h2>${G.players.slice(1).map(oppCard).join('')}</div>
     <div class="panel"><h2>Kitchen log</h2><div class="log" id="log">${G.log.slice(-60).map(l => `<div class="${l.cls} ${l.pid === 0 ? 'me' : ''}">${esc(l.msg)}</div>`).join('')}</div></div>
