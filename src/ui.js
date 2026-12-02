@@ -66,11 +66,11 @@ function dishHTML(d) {
       const fr = `<span class="fresh ${cls}">${Array.from({ length: c.max }, (_, k) => `<b class="${k < c.fresh ? 'on' : ''}"></b>`).join('')}</span>`;
       let ctl = '';
       if (c.bake) ctl = '<span class="mini">♨ baking</span>';
-      else if (c.store === 'freezer') ctl = `<button class="mini" data-act="thaw" data-d="${d.uid}" data-i="${i}" data-tip="Thaw this component (1 Cook action) so the dish can be finished.">❄️ thaw</button>`;
+      else if (c.store === 'freezer') ctl = `<button class="mini" data-act="thaw" data-d="${d.uid}" data-i="${i}" data-tip="Thaw this component (free) so the dish can be finished.">❄️ thaw</button>`;
       else if (c.store === 'fridge') ctl = `<button class="mini" data-act="store" data-d="${d.uid}" data-i="${i}" data-w="out" data-tip="Take this component out of the Fridge (free).">🧊 in fridge ✕</button>`;
       else {
         if (me.fridge) ctl += `<button class="mini" data-act="store" data-d="${d.uid}" data-i="${i}" data-w="fridge" data-tip="Put in the Fridge (free): ages half as fast.">🧊</button>`;
-        if (me.freezer) ctl += `<button class="mini" data-act="store" data-d="${d.uid}" data-i="${i}" data-w="freezer" data-tip="Put in the Freezer (free): stops ageing. Thawing costs a Cook action.">❄️</button>`;
+        if (me.freezer) ctl += `<button class="mini" data-act="store" data-d="${d.uid}" data-i="${i}" data-w="freezer" data-tip="Put in the Freezer (free): stops ageing. Thaw it (free) before the dish's last step.">❄️</button>`;
       }
       return `<div class="step done"><span>${ic}</span><span class="lbl">${esc(lbl)}</span>${fr}${ctl}</div>`;
     }
@@ -98,7 +98,7 @@ function stationTile(st) {
 }
 const EXTRA_TIPS = {
   fridge: c => `Buy a Fridge for $${c} (1 Cook action): ${CFG.FRIDGE_SLOTS} slots where components age at half speed. Also counts for Signatures.`,
-  freezer: c => `Buy a Freezer for $${c} (1 Cook action): ${CFG.FREEZER_SLOTS} slots where components stop ageing. Thawing costs a Cook action.`,
+  freezer: c => `Buy a Freezer for $${c} (1 Cook action): ${CFG.FREEZER_SLOTS} slots where components stop ageing. Thawing is free.`,
   hireCook: c => `Hire a Cook for $${c} (1 Cook action). They start next Shift; wages $${CFG.WAGE_COOK} per Shift.`,
   hireMarketer: c => `Hire a Marketer for $${c} (1 Cook action). Permanent: they start next Shift and stay a Marketer; wages $${CFG.WAGE_MKT} per Shift.`,
 };
@@ -265,14 +265,14 @@ function renderModal() {
       <p><b>Goal:</b> most points. Points = order VP + combo VP + event VP + Signature VP + (leftover $ ÷ 3) − 1 per spoiled, wasted or unsold component.</p>
       <h3>Your turn</h3><ul><li><b>Components age:</b> every unfinished component loses 1 freshness at the start of your turn. At 0 it spoils and that step must be redone.</li>
       <li><b>Staff:</b> you start with 3 Cooks and 1 Marketer. Hiring adds a Cook or a Marketer (joins next Shift). Marketers are permanent; Cooks are re-allotted to dishes every turn.</li>
-      <li><b>Cook actions</b> (one per Cook): cook the next step of a dish, build/upgrade a station, buy a Fridge/Freezer, or hire. <b>One cook per dish per turn:</b> each dish can take at most one step (or thaw) per turn. Station level = how many cooks can use it per turn. A card's <b>station gate</b> says what it needs: "start" means any built station; "Heat L3" needs Heat level 3.</li>
+      <li><b>Cook actions</b> (one per Cook): cook the next step of a dish, build/upgrade a station, buy a Fridge/Freezer, or hire. <b>One cook per dish per turn:</b> each dish can take at most one step per turn. Station level = how many cooks can use it per turn. A card's <b>station gate</b> says what it needs: "start" means any built station; "Heat L3" needs Heat level 3.</li>
       <li><b>Starting a dish:</b> you may only start a dish that matches one of your reserved orders or an order in the shared queue.</li>
       <li><b>Marketers</b> reserve one order per turn into your safe queue and let you serve walk-in orders from the shared queue.</li>
       <li><b>Serve</b> a plated dish to a matching order for money + VP. Combos fire off your Served Log.</li>
       <li><b>Ingredients</b> are free, except extra "＋Dairy / ＋Meat…" steps which cost $1.</li></ul>
       <h3>Shifts &amp; the bell</h3><ul><li>Serving a <b>Dinner 🔔</b> rings the bell. The Shift ends when the current round finishes. If a Dinner reaches the end of the queue it auto-rings.</li>
       <li><b>Cleanup:</b> extra spoilage, wages, queue refresh, new hires join, first player rotates.</li></ul>
-      <h3>Freshness &amp; storage</h3><ul><li>🧊 Fridge: components age at half speed. ❄️ Freezer: no ageing, but thawing costs an action. ♨ Oven: load now, ready next turn.</li></ul>
+      <h3>Freshness &amp; storage</h3><ul><li>🧊 Fridge: components age at half speed. ❄️ Freezer: no ageing; thaw (free) before the dish's last step. ♨ Oven: load now, ready next turn.</li></ul>
       <h3>Combos &amp; evolution</h3><ul><li><b>Evolution:</b> serve the dish after its trigger category is in your log to permanently upgrade it. <b>One-shot</b>, <b>Scaling</b> and <b>Tempo</b> (T3 only) as printed on each card.</li></ul>
       <h3>The end</h3><ul><li>The first <b>Signature</b> plated ends the game instantly. Claim only when you're ahead! Each needs two high-level stations and cold storage.</li>
       <li>House rule for this web build: the game also ends after Shift ${CFG.MAX_SHIFTS}.</li></ul>

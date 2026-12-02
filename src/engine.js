@@ -10,11 +10,11 @@ const CFG = {
   MAXDISH: 4,             // dishes in progress at once
   START_MONEY: 10,
   START_COOKS: 3, START_MARKETERS: 1, // staff is permanent; Hire adds a Cook or a Marketer
-  FRIDGE_SLOTS: 3, FREEZER_SLOTS: 2,
-  FRIDGE_COST: 4, FREEZER_COST: 6, HIRE_COST: 4, MAX_WORKERS: 6,
+  FRIDGE_SLOTS: 3, FREEZER_SLOTS: 3,
+  FRIDGE_COST: 3, FREEZER_COST: 4, HIRE_COST: 4, MAX_WORKERS: 6,
   WAGE_COOK: 1, WAGE_MKT: 2,
   COSTS: { prep: [0, 0, 5, 8], heat: [0, 0, 6, 9], pass: [0, 0, 5, 8], oven: [0, 5, 6, 8], cold: [0, 4, 5, 7] },
-  SHELF: { P: 2, H: 2, S: 2, O: 3, C: 3, X: 3, FISH_P: 1 },
+  SHELF: { P: 4, H: 4, S: 4, O: 5, C: 5, X: 5, FISH_P: 3 }, // turns a fresh component lasts
 };
 const CODE = { P: 'prep', H: 'heat', S: 'pass', O: 'oven', C: 'cold' };
 const SNAME = { prep: 'Prep', heat: 'Heat', pass: 'Pass', oven: 'Oven', cold: 'Cold' };
@@ -306,9 +306,8 @@ function abandonDish(G, p, dish) {
 }
 function storeComp(G, p, dish, idx, where) {
   const s = dish.steps[idx], c = s.comp; if (!c) return 'Nothing there';
-  if (where === null) { if (c.store === 'freezer') return 'Thaw costs a Cook action'; c.store = null; return null; }
+  if (where === null) { c.store = null; return null; } // taking out of the Fridge or Freezer (thawing) is free
   if (c.bake) return 'Still baking';
-  if (c.store === 'freezer' && where !== 'freezer') return 'Thaw costs a Cook action'; // no free freezer→fridge→out route around thaw()
   if (where === 'fridge') { if (!p.fridge) return 'Buy a Fridge first'; if (stored(p, 'fridge') >= CFG.FRIDGE_SLOTS && c.store !== 'fridge') return 'Fridge is full'; }
   if (where === 'freezer') { if (!p.freezer) return 'Buy a Freezer first'; if (stored(p, 'freezer') >= CFG.FREEZER_SLOTS && c.store !== 'freezer') return 'Freezer is full'; }
   c.store = where; c.tick = 0; return null;
@@ -316,9 +315,7 @@ function storeComp(G, p, dish, idx, where) {
 function thaw(G, p, dish, idx) {
   if (G.phase !== 'turn' || cur(G) !== p) return 'Not your turn';
   const c = dish.steps[idx].comp; if (!c || c.store !== 'freezer') return 'Not frozen';
-  if (p.actionsLeft <= 0) return 'No Cook actions left';
-  if (dish.workedTurn === G.turnNo) return 'Already worked on this turn (one cook per dish per turn)';
-  p.actionsLeft--; c.store = null; dish.workedTurn = G.turnNo; log(G, `${p.name} thaws a component of ${dish.name}.`, 'cook', p.id); return null;
+  c.store = null; log(G, `${p.name} thaws a component of ${dish.name}.`, 'cook', p.id); return null; // free
 }
 
 // ───────────────────────── kitchen actions
@@ -483,6 +480,8 @@ function aiStep(G, p) {
     });
     if (pick && !(G.players.length > 1 && pick.v < 8)) { if (!reserve(G, p, pick.i)) return 'reserve'; }
   }
+  // 2b. free: thaw frozen parts of any dish that is one step from done, so it can be finished
+  for (const d of p.dishes) if (remainingSteps(d) === 1) for (let i = 0; i < d.steps.length; i++) { const c = d.steps[i].comp; if (c && c.store === 'freezer') { thaw(G, p, d, i); return 'store'; } }
   // 3. candidate actions that use a Cook
   const cands = [];
   const queued = p.dishes.reduce((a, d) => a + remainingSteps(d), 0);
@@ -540,14 +539,16 @@ function aiStep(G, p) {
   if (p.st.oven < 1 && (p.st.heat >= 2 || G.shift >= 2)) tryBuild('oven', 6);
   if (p.st.cold < 1 && econ) tryBuild('cold', 4.5);
   if (!p.fridge && G.shift >= 2 && econ) tryBuild('fridge', 5.5);
+  if (!p.freezer && G.shift >= 2 && econ) tryBuild('freezer', 5);
   if (p.total + p.pendingHire < 5 && G.shift >= 2 && money >= 9) tryBuild(p.workers.markets + p.pendingMarkets < 2 ? 'hireMarketer' : 'hireCook', 5);
   if (sigTarget && (econ || G.shift >= 4)) for (const [st, l] of Object.entries(sigTarget.req)) if (p.st[st] < l) tryBuild(st, 6.5 + (G.shift >= 4 ? 2 : 0));
   if (econ && G.shift >= 3) { if (p.st.heat < 3) tryBuild('heat', 4); if (p.st.oven >= 1 && p.st.oven < 2) tryBuild('oven', 3.5); }
   cands.sort((a, b) => b.sc - a.sc);
   for (const c of cands) { if (c.sc <= 0) break; const r = c.act(); if (r && r.ok) return 'act'; }
   // 4. free housekeeping: put expiring components in the fridge
-  if (p.fridge && stored(p, 'fridge') < CFG.FRIDGE_SLOTS) {
-    for (const d of p.dishes) for (let i = 0; i < d.steps.length; i++) { const c = d.steps[i].comp; if (c && !c.store && !c.bake && c.fresh <= (d.sig ? 2 : 1) && remainingSteps(d) > 0) { if (!storeComp(G, p, d, i, 'fridge')) return 'store'; } }
+  for (const where of ['fridge', 'freezer']) {
+    if (!p[where] || stored(p, where) >= (where === 'fridge' ? CFG.FRIDGE_SLOTS : CFG.FREEZER_SLOTS)) continue;
+    for (const d of p.dishes) for (let i = 0; i < d.steps.length; i++) { const c = d.steps[i].comp; if (c && !c.store && !c.bake && c.fresh <= (d.sig ? 2 : 1) && remainingSteps(d) > 1) { if (!storeComp(G, p, d, i, where)) return 'store'; } }
   }
   return null;
 }
