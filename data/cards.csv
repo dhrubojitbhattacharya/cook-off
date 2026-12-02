@@ -1,0 +1,101 @@
+name,tier,tags,chain,money,vp,gate,bell,combo_type,combo_text,copies
+Bread Basket,1,GRAIN|BAKED,Heat,3,0,start,0,EVOLUTION,"Once you've served a Dairy dish, evolve to Garlic Bread ($4/1); +1 Spice.",2
+Cheese Toastie,1,DAIRY|GRAIN,Prep|Heat,4,1,start,0,ONE-SHOT,"When served, gain $2 if you've served any Soup.",2
+Club Sandwich,1,GRAIN,Prep|Pass,4,0,start,0,ONE-SHOT,"When served, if you've served a Grilled dish, gain $3.",3
+Coleslaw Cup,1,COLD|DAIRY,Prep|Pass,3,1,start,0,ONE-SHOT,"When served, gain 1 free Dairy next Dinner.",2
+Corn Cob,1,GRILLED|VEG,Heat,3,0,start,0,EVOLUTION,"Once you've served any Dairy dish, evolve to Buttered Corn ($4/1).",2
+Deviled Eggs,1,COLD|DAIRY,Prep|Pass,4,0,start,0,ONE-SHOT,"When served, gain $2 if you've served any Spiced dish.",2
+Dinner Rolls,1,GRAIN|BAKED,Prep|Heat,3,0,start,0,EVOLUTION,"Once you've served a Dairy dish, evolve to Brioche Rolls ($5/1).",3
+Fries,1,FRIED|VEG,Prep|Heat,4,0,start,1,EVOLUTION,"Once you've served any Dairy dish, Fries evolve to Cheese Fries ($6/1); evolved version costs +1 Dairy.",3
+Fruit Cup,1,COLD|SWEET,Prep|Pass,3,0,start,0,SCALING,+1 VP per 3 Sweet dishes served (max +3).,3
+Garden Salad,1,COLD|VEG,Prep|Pass,3,1,start,0,SCALING,+1 VP per 3 Cold dishes served (max +3).,3
+Garlic Knots,1,BAKED|GRAIN,Heat,4,0,start,0,EVOLUTION,"Once you've served a Spiced dish, evolve to Chili Knots ($5/1).",2
+Hash Browns,1,FRIED|VEG,Prep|Heat,4,0,start,0,EVOLUTION,"Once you've served a Dairy dish, evolve to Loaded Hash ($6/1).",2
+House Soup,1,SOUP|VEG,Prep|Heat,3,1,start,1,EVOLUTION,"Once you've served any Dairy dish, evolve to Cream Soup ($5/2); +1 Dairy.",3
+Iced Tea,1,COLD|SWEET,Pass,3,0,start,0,EVOLUTION,"Once you've served a Sweet dish, evolve to Sweet Tea ($4/1).",3
+Lemonade,1,COLD|SWEET,Pass,3,0,start,0,ONE-SHOT,"When served, gain $1 and refresh one public Order.",3
+Mini Quiche,1,BAKED|DAIRY,Prep|Heat,4,1,start,0,ONE-SHOT,"When served, gain $2 if you've served a Baked dish.",2
+Nacho Plate,1,FRIED|DAIRY,Heat,4,1,start,1,EVOLUTION,"Once you've served a Spiced dish, evolve to Loaded Nachos ($6/2); +1 Meat.",3
+Onion Rings,1,FRIED|VEG,Prep|Heat,4,0,start,0,SCALING,+$1 per Fried dish served (max +$5).,3
+Pickle Plate,1,COLD|VEG,Prep|Pass,3,0,start,0,ONE-SHOT,"When served, gain 1 free Veg next Dinner.",2
+Porridge,1,BREAKFAST|GRAIN,Heat,3,1,start,0,SCALING,+$1 per Breakfast dish served (max +$4).,3
+Scrambled Plate,1,BREAKFAST|DAIRY,Heat|Pass,3,0,start,0,ONE-SHOT,"When served, if you've served a Grain dish, gain $2.",2
+Side Rice,1,GRAIN,Heat,3,0,start,0,EVOLUTION,"Once you've served a Spiced dish, evolve to Pilaf ($5/1); +1 Spice.",3
+Side Slaw,1,COLD|VEG,Prep|Pass,3,0,start,0,EVOLUTION,"Once you've served any Spiced dish, evolve to Spiced Slaw ($5/1).",2
+Soft Pretzel,1,BAKED|GRAIN,Heat,3,0,start,1,ONE-SHOT,"When served, draw top card; may swap it into the public board.",3
+Spring Rolls,1,FRIED,Prep|Heat,4,0,start,0,ONE-SHOT,"When served, gain $3 if you've served a Cold dish.",3
+Toast & Jam,1,GRAIN|SWEET,Prep|Pass,3,0,start,0,EVOLUTION,"Once you've served any Dairy dish, evolve to Buttered Toast ($4/1).",2
+Tomato Soup,1,SOUP|VEG,Prep|Heat,4,1,start,0,SCALING,+$1 per Soup served (max +$5).,3
+Veg Broth,1,SOUP|VEG,Prep|Heat,3,1,start,0,ONE-SHOT,"When served, draw the top Recipe card and may add it to the public board.",2
+BBQ Ribs,2,GRILLED|MEAT,Heat|Heat|Pass,6,4,start,1,ONE-SHOT,"When served, gain $4 if you've served a Grilled dish.",2
+Beef Stew,2,SOUP|MEAT,Heat|Heat,6,4,start,1,SCALING,+$1 per Soup served (max +$6).,2
+Beef Tacos,2,SPICED|GRILLED,Heat|Prep|Pass,6,3,start,0,EVOLUTION,"Once you've served a Dairy dish, evolve to Loaded Tacos ($7/4).",3
+Caesar Salad,2,COLD|DAIRY,Prep|Cold,5,3,start,0,SCALING,+1 VP per 3 Cold dishes served (max +4).,3
+Calzone,2,BAKED,Prep|Oven,6,3,start,0,EVOLUTION,"Once served a Spiced dish, evolve to Spicy Calzone ($7/4).",2
+Caprese Plate,2,COLD|DAIRY,Prep|Cold,5,3,start,0,EVOLUTION,"Once served a Baked dish, evolve to Burrata Plate ($6/4).",3
+Carbonara,2,GRAIN|DAIRY,Prep|Heat|Pass,6,4,start,1,ONE-SHOT,"When served, gain $3 if you've served a Grilled dish.",3
+Cheeseburger,2,GRILLED|DAIRY,Prep|Heat|Pass,6,3,start,1,EVOLUTION,"Once you've served a Spiced dish, evolve to Bacon Burger ($7/4); +1 Meat.",3
+Chicken Curry,2,SPICED,Heat|Heat|Pass,6,4,start,1,SCALING,+1 VP per 2 Spiced dishes served (max +4).,3
+Chicken Pot Pie,2,BAKED|MEAT,Heat|Oven,6,4,start,0,EVOLUTION,"Once you've served a Veg dish, evolve to Harvest Pie ($7/5).",2
+Chowder,2,SOUP|SEAFOOD,Prep|Heat,6,3,start,0,SCALING,+$1 per Soup served (max +$6).,3
+Cobb Salad,2,COLD|MEAT,Prep|Cold,5,3,start,0,SCALING,+1 VP per 3 Cold served (max +4).,2
+Crab Cakes,2,FRIED|SEAFOOD,Prep|Heat,6,4,start,1,ONE-SHOT,"When served, gain 1 free Fish next Dinner.",2
+Duck Pancakes,2,GRILLED|MEAT,Heat|Prep|Pass,6,4,start,1,ONE-SHOT,"When served, gain $4 if you've served a Grilled dish.",2
+Eggs Benedict,2,BREAKFAST|DAIRY,Prep|Heat|Pass,6,3,start,0,ONE-SHOT,"When served, gain $3 if you've served a Breakfast dish.",2
+Falafel Wrap,2,FRIED|VEG,Prep|Heat|Pass,5,3,start,0,EVOLUTION,"Once served a Dairy dish, evolve to Tzatziki Wrap ($6/4).",3
+Fish & Chips,2,FRIED|SEAFOOD,Prep|Heat|Pass,6,3,start,1,ONE-SHOT,"When served, gain $4 if you've served any Fried dish.",3
+French Onion Soup,2,SOUP|DAIRY,Prep|Heat,5,3,start,0,EVOLUTION,"Once you've served a Baked dish, evolve to Gratinee ($6/4).",3
+Gnocchi,2,GRAIN|DAIRY,Prep|Heat|Pass,5,3,start,0,ONE-SHOT,"When served, gain $2 and refresh a public Order.",3
+Grilled Salmon,2,GRILLED|SEAFOOD,Prep|Heat|Pass,6,4,start,0,ONE-SHOT,"When served, gain 1 free Fish next Dinner.",2
+Lamb Kebab,2,GRILLED|SPICED,Heat|Pass,6,4,start,1,ONE-SHOT,"When served, gain $3 if you've served a Spiced dish.",2
+Loaded Potato,2,BAKED|DAIRY,Oven|Pass,5,3,start,0,EVOLUTION,"Once served a Spiced dish, evolve to Chili Potato ($6/4).",3
+Mac & Cheese,2,BAKED|DAIRY,Prep|Oven,5,3,start,1,EVOLUTION,"Once served a Spiced dish, evolve to Buffalo Mac ($6/4); +1 Spice.",3
+Margherita Pizza,2,BAKED|DAIRY,Prep|Oven,6,3,start,1,EVOLUTION,"Once you've served a Spiced dish, evolve to Diavola ($7/4); +1 Spice.",3
+Meatball Sub,2,GRILLED|MEAT,Heat|Prep|Pass,6,3,start,0,EVOLUTION,"Once you've served a Dairy dish, evolve to Parm Sub ($7/4); +1 Dairy.",3
+Mushroom Risotto,2,GRAIN,Prep|Heat|Pass,5,4,start,0,ONE-SHOT,"When served, gain $3 if you've served any Soup.",2
+Pad Thai,2,SPICED|GRAIN,Prep|Heat,6,3,start,0,SCALING,+1 VP per 2 Spiced served (max +4).,3
+Pulled Pork Bun,2,GRILLED|MEAT,Heat|Prep|Pass,6,3,start,0,EVOLUTION,"Once served a Cold dish, evolve to Slaw Bun ($7/4).",3
+Quiche Lorraine,2,BAKED|DAIRY,Prep|Oven,5,4,start,0,EVOLUTION,"Once served a Grilled dish, evolve to Smoked Quiche ($6/5).",2
+Ramen Bowl,2,SOUP|SPICED,Prep|Heat,6,4,start,1,SCALING,+$1 per Soup served (max +$6).,3
+Roast Veg Plate,2,BAKED|VEG,Oven|Pass,5,4,start,0,ONE-SHOT,"When served, gain 1 free Veg and $2.",3
+Shrimp Tempura,2,FRIED|SEAFOOD,Prep|Heat,6,4,start,0,ONE-SHOT,"When served, gain $4 if you've served a Fried dish.",2
+Spaghetti,2,GRAIN,Prep|Heat|Pass,5,3,start,0,EVOLUTION,"Once you've served a Spiced dish, evolve to Arrabbiata ($6/4); +1 Spice.",3
+Stir Fry,2,SPICED|VEG,Prep|Heat,5,3,start,0,ONE-SHOT,"When served, gain 1 free Spice and $1.",3
+Stuffed Peppers,2,BAKED|VEG,Prep|Oven,5,4,start,0,SCALING,+1 VP per 3 Veg dishes served (max +4).,2
+Sushi Roll,2,COLD|SEAFOOD,Prep|Cold,6,4,start,1,ONE-SHOT,"When served, gain $4 if you've served a Cold dish.",2
+Tandoori Wings,2,SPICED|GRILLED,Heat|Heat,6,3,start,0,ONE-SHOT,"When served, gain $3 if you've served a Grilled dish.",2
+Tom Yum,2,SOUP|SEAFOOD,Prep|Heat,6,4,start,0,SCALING,+1 VP per 2 Spiced served (max +4).,2
+Veg Biryani,2,SPICED|GRAIN,Heat|Heat|Pass,6,4,start,0,SCALING,+1 VP per 2 Spiced served (max +4).,2
+Veg Frittata,2,BAKED|DAIRY,Prep|Oven,5,3,start,0,ONE-SHOT,"When served, gain $2 and 1 free Dairy next Dinner.",3
+Veg Korma,2,SPICED|VEG,Prep|Heat,5,4,start,0,SCALING,+1 VP per 2 Spiced served (max +4).,2
+Veg Lasagna,2,BAKED|DAIRY,Prep|Oven,6,4,start,0,SCALING,+$1 per Baked dish served (max +$6).,2
+Veg Pho,2,SOUP|SPICED,Prep|Heat,5,4,start,0,EVOLUTION,"Once you've served a Spiced dish, evolve to Spicy Pho ($6/5); +1 Spice.",2
+Waffles,2,BREAKFAST|SWEET,Prep|Oven,5,3,start,0,ONE-SHOT,"When served, gain $3 if you've served a Breakfast dish.",3
+Baked Alaska,3,BAKED|SWEET,Cold|Prep|Oven,5,9,start,0,TEMPO,"When served, peek top 5 deck cards and reorder.",1
+Beef Wellington,3,BAKED|MEAT,Heat|Prep|Oven,5,9,Heat L3,1,TEMPO,"When served, peek the top 5 deck cards and reorder them.",1
+Bouillabaisse,3,SOUP|SEAFOOD,Prep|Heat|Pass,3,8,Heat L3,1,TEMPO,"When served, refresh the entire public board and draw new Orders.",1
+Chocolate Fondant,3,BAKED|SWEET,Prep|Oven,5,8,start,0,TEMPO,"When served, claim 2 Orders this turn instead of 1.",2
+Coq au Vin,3,SOUP|MEAT,Heat|Heat|Pass,4,8,Heat L3,0,ONE-SHOT,"When served, gain $5 and 1 free Meat next Dinner.",1
+Crème Brûlée,3,BAKED|SWEET,Prep|Oven,5,7,start,0,TEMPO,"When served, take any Recipe from the discard into your queue.",2
+Duck à l'Orange,3,GRILLED|MEAT,Heat|Heat|Pass,4,8,Heat L3,0,TEMPO,"When served, gain a temporary 4th queue slot next Shift.",1
+Foie Gras Toast,3,COLD|MEAT,Prep|Cold|Pass,4,7,start,0,TEMPO,"When served, claim 2 Orders this turn instead of 1.",1
+Grand Dessert Plate,3,BAKED|SWEET,Prep|Oven,5,9,start,1,TEMPO,"When served, gain a temporary 4th queue slot AND peek top 3 cards.",1
+Lamb Tagine,3,SPICED|MEAT,Heat|Heat|Pass,4,8,Heat L3,0,SCALING,+1 VP per 2 Spiced served (max +6).,1
+Lobster Thermidor,3,BAKED|SEAFOOD,Prep|Heat|Oven,4,8,start,1,TEMPO,"When served, take an extra Cook action this turn.",1
+Osso Buco,3,BAKED|MEAT,Heat|Oven,4,8,start,0,ONE-SHOT,"When served, gain $5 if you've served 3+ Baked dishes.",1
+Oysters Rockefeller,3,BAKED|SEAFOOD,Prep|Oven,3,8,start,0,ONE-SHOT,"When served, gain 2 free Fish next Dinner.",1
+Paella,3,SPICED|SEAFOOD,Heat|Prep|Heat,4,8,Heat L3,0,TEMPO,"When served, take any Recipe from the discard into your queue.",1
+Peking Duck,3,GRILLED|MEAT,Heat|Oven|Pass,4,9,Heat L3,1,TEMPO,"When served, gain a temporary 4th queue slot next Shift.",1
+Rack of Lamb,3,GRILLED|MEAT,Prep|Heat|Pass,4,8,Heat L3,0,ONE-SHOT,"When served, gain $6 if you've served 3+ Grilled dishes.",1
+Risotto al Tartufo,3,GRAIN|DAIRY,Prep|Heat|Pass,4,7,Heat L3,0,TEMPO,"When served, take any Recipe from the discard into your queue.",1
+Saffron Risotto,3,GRAIN|SPICED,Prep|Heat|Pass,4,7,Heat L3,0,EVOLUTION,"Once you've served a Dairy dish, evolve to Milanese ($5/8); +1 Dairy.",2
+Sashimi Selection,3,COLD|SEAFOOD,Prep|Cold,3,8,start,0,TEMPO,"When served, gain a temporary 4th queue slot next Shift.",1
+Scallop Trio,3,COLD|SEAFOOD,Prep|Cold,3,7,start,0,TEMPO,"When served, take an extra Cook action this turn.",2
+Seafood Platter,3,COLD|SEAFOOD,Prep|Cold|Pass,3,8,start,0,TEMPO,"When served, take any Recipe from the discard pile into your personal queue.",1
+Signature Steak,3,GRILLED|MEAT,Prep|Heat|Pass,4,7,Heat L3,1,TEMPO,"When served, gain a temporary 4th personal-queue slot for the next Shift.",1
+Tasting Souffle,3,BAKED|SWEET,Prep|Oven|Heat|Pass,5,9,start,1,TEMPO,"When served, you may claim 2 Orders this turn instead of 1.",1
+Truffle Pasta,3,GRAIN|SPICED,Prep|Heat|Pass,5,8,Heat L3,0,TEMPO,"When served, take an extra Cook action this turn.",2
+Tuna Tataki,3,COLD|SEAFOOD,Prep|Heat|Cold,4,8,Heat L3,0,TEMPO,"When served, claim 2 Orders this turn instead of 1.",1
+Venison Loin,3,GRILLED|MEAT,Prep|Heat|Pass,4,9,Heat L3,0,TEMPO,"When served, take an extra Cook action this turn.",1
+Wagyu Tasting,3,GRILLED|MEAT,Prep|Heat|Pass,5,9,Heat L3,1,TEMPO,"When served, peek top 5 deck cards and reorder.",1
+Whole Sea Bass,3,GRILLED|SEAFOOD,Prep|Heat|Pass,4,8,Heat L3,0,ONE-SHOT,"When served, gain $6 if you've served 2+ Seafood dishes.",1

@@ -14,6 +14,16 @@ const stepChip = c => `<span class="stp">${c[0] === '+' ? '＋' + c.slice(1) : C
 const chain = ch => `<span class="chain">${ch.map(stepChip).join('<i>→</i>')}</span>`;
 const pips = (n, on, used) => `<span class="pips">${Array.from({ length: n }, (_, i) => `<span class="pip ${i < used ? 'used' : (i < on ? 'on' : '')}"></span>`).join('')}</span>`;
 
+const CST_ICON = { done: '✓', active: '✓', ready: '◷', pending: '○', always: '↻', off: '–' };
+const CST_TIP = { done: 'Combo done for you', active: 'Combo is active: it pays out when you serve this', ready: 'Condition met: it fires the next time you serve this',
+  pending: 'Not triggered yet', always: 'Tempo combos trigger on every serve', off: 'No combo applies' };
+function comboChip(base) {
+  if (!G) return '';
+  const st = CO.comboStatus(G, H(), base);
+  if (!st.text) return '';
+  const miss = st.missing ? `<span class="cst miss" data-tip="This part of the printed combo isn't in this web build yet: ${esc(st.missing)}">⚠ Not in this build yet${st.state === 'off' ? '' : ': ' + esc(st.missing)}</span>` : '';
+  return st.state === 'off' && st.missing ? miss : `<span class="cst ${st.state}" data-tip="${esc(CST_TIP[st.state])}">${CST_ICON[st.state]} ${esc(st.text)}</span>${miss}`;
+}
 function orderCard(card, i, src) {
   const r = R[card.id], me = H(), mine = CO.formOf(me, card.id);
   const dish = me.ready.find(d => d.base === card.id);
@@ -36,7 +46,7 @@ function orderCard(card, i, src) {
     <div class="tags">${r.tags.map(tag).join('')}</div>
     ${chain(r.chain)}
     <div class="rew"><span>$${r.money}</span><span>⭐${r.vp}</span></div>
-    <div class="cmb">${esc(CO.comboText(r.combo))}${mine.evolved ? `<br><b>Yours: ${esc(mine.name)} $${mine.money}/${mine.vp}</b>` : ''}</div>
+    <div class="cmb">${esc(CO.comboText(r.combo, r))}${comboChip(card.id)}${mine.evolved ? `<br><b>Yours: ${esc(mine.name)} $${mine.money}/${mine.vp}</b>` : ''}</div>
     <div class="acts">${acts}</div></div>`;
 }
 
@@ -83,7 +93,7 @@ function stationTile(st) {
   return `<div class="stn ${lvl ? '' : 'off'}"><div class="ic">${CO.SICON[st]}</div><div class="nm">${CO.SNAME[st]}</div>
     <div class="lv">${[1, 2, 3].map(l => `<b class="${l <= lvl ? 'on' : ''}"></b>`).join('')}</div>
     <div class="use">${lvl ? `${used}/${lvl} used` : 'not built'}</div>
-    ${b.ok ? `<button class="btn sm ${why ? 'dis' : ''}" style="margin-top:4px" data-act="build" data-t="${st}" data-why="${esc(why)}" data-tip="${lvl ? 'Upgrade' : 'Build'} ${CO.SNAME[st]} to level ${b.level} for $${b.cost} (1 Cook action). Level = how many cooks can use it per turn${st === 'heat' ? '; Heat level also caps the dish tier you can cook' : st === 'oven' || st === 'cold' ? '; Tier-3 dishes need level 2' : ''}.">${lvl ? '⬆ L' + b.level : 'Build'} $${b.cost}</button>` : ''}</div>`;
+    ${b.ok ? `<button class="btn sm ${why ? 'dis' : ''}" style="margin-top:4px" data-act="build" data-t="${st}" data-why="${esc(why)}" data-tip="${lvl ? 'Upgrade' : 'Build'} ${CO.SNAME[st]} to level ${b.level} for $${b.cost} (1 Cook action). Level = how many cooks can use it per turn${st === 'heat' ? '; some cards print a gate such as Heat L3' : ''}.">${lvl ? '⬆ L' + b.level : 'Build'} $${b.cost}</button>` : ''}</div>`;
 }
 const EXTRA_TIPS = {
   fridge: c => `Buy a Fridge for $${c} (1 Cook action): ${CFG.FRIDGE_SLOTS} slots where components age at half speed. Also counts for Signatures.`,
@@ -241,7 +251,7 @@ function renderModal() {
     const card = it => { const { f, base, chk } = it; return `<div class="mi ${it.src}" data-card="${f.id}"><div class="row" style="justify-content:space-between"><span class="nm">${esc(f.name)}</span><span>T${f.tier}${R[base].bell ? ' 🔔' : ''}</span></div>
         ${srcBadge(it)}
         <div class="tags">${f.tags.map(tag).join('')}</div>${chain(f.chain)}<div><b>$${f.money} · ⭐${f.vp}</b></div>
-        <div class="muted" style="font-size:10px">${esc(CO.comboText(R[base].combo))}</div>
+        <div class="muted" style="font-size:10px">${esc(CO.comboText(R[base].combo, R[base]))}</div>${comboChip(base)}
         ${chk.ok ? '' : `<div class="why">${esc(chk.reason)}</div>`}
         <button class="btn sm ${chk.ok ? 'pri' : 'dis'}" data-act="newdish" data-b="${base}" data-why="${esc(chk.reason || '')}" data-tip="Start ${esc(f.name)}: cook its first step (1 Cook action).">Cook first step</button></div>`; };
     const group = (title, note, list) => list.length ? `<h3 class="mgrp">${title} <span class="count">${list.length}</span><span class="muted">${note}</span></h3><div class="menu">${list.sort(order).map(card).join('')}</div>` : '';
@@ -256,7 +266,7 @@ function renderModal() {
     h = `<div class="card wide"><div class="row" style="justify-content:space-between"><h2>How to play</h2><button class="btn sm" data-act="close">Close</button></div>
       <p><b>Goal:</b> most points. Points = order VP + combo VP + event VP + Signature VP + (leftover $ ÷ 3) − 1 per spoiled, wasted or unsold component.</p>
       <h3>Your turn</h3><ul><li><b>Components age:</b> every unfinished component loses 1 freshness at the start of your turn. At 0 it spoils and that step must be redone.</li>
-      <li><b>Cook actions</b> (one per Cook): cook the next step of a dish, build/upgrade a station, buy a Fridge/Freezer, or hire. Station level = how many cooks can use it per turn. Heat level gates dish tier (T2 needs Heat 2, T3 needs Heat 3).</li>
+      <li><b>Cook actions</b> (one per Cook): cook the next step of a dish, build/upgrade a station, buy a Fridge/Freezer, or hire. Station level = how many cooks can use it per turn. A card's <b>station gate</b> says what it needs: "start" means any built station; "Heat L3" needs Heat level 3.</li>
       <li><b>Starting a dish:</b> you may only start a dish that matches one of your reserved orders or an order in the shared queue.</li>
       <li><b>Marketers</b> reserve one order per turn into your safe queue and let you serve walk-in orders from the shared queue.</li>
       <li><b>Serve</b> a plated dish to a matching order for money + VP. Combos fire off your Served Log.</li>
@@ -267,7 +277,7 @@ function renderModal() {
       <h3>Combos &amp; evolution</h3><ul><li><b>Evolution:</b> serve the dish after its trigger category is in your log to permanently upgrade it. <b>One-shot</b>, <b>Scaling</b> and <b>Tempo</b> (T3 only) as printed on each card.</li></ul>
       <h3>The end</h3><ul><li>The first <b>Signature</b> plated ends the game instantly. Claim only when you're ahead! Each needs two high-level stations and cold storage.</li>
       <li>House rule for this web build: the game also ends after Shift ${CFG.MAX_SHIFTS}.</li></ul>
-      <p class="muted" style="font-size:12px">Prototype note: card set is a ${CO.BASE.length}-recipe subset written to match the rulebook's style; the queue also advances one slot each round so the Dinner backstop works.</p></div>`;
+      <p class="muted" style="font-size:12px">Card set: the ${CO.BASE.length}-recipe catalogue. Combos marked ⚠ have printed effects this web build doesn't run yet. The queue also advances one slot each round so the Dinner backstop works.</p></div>`;
   } else if (ui.modal === 'over') {
     const res = G.result, win = res.rows[0].p;
     h = `<div class="card wide"><h2>${win.id === 0 ? '🏆 You win!' : '🍽️ ' + esc(win.name) + ' wins'}</h2>
@@ -353,7 +363,7 @@ function previewHTML(id) {
   const r = R[id]; if (!r) return '';
   const base = R[r.base], mine = CO.formOf(me, r.base);
   const stations = [...new Set(r.chain.filter(c => c[0] !== '+').map(c => CO.CODE[c]))];
-  const gates = stations.map(st => { const need = CO.gate(st, r.tier); return `<span class="req ${me.st[st] >= need ? 'ok' : 'no'}">${CO.SICON[st]} ${CO.SNAME[st]} L${need}</span>`; }).join('');
+  const gates = stations.map(st => { const need = CO.needLevel(r, st); return `<span class="req ${me.st[st] >= need ? 'ok' : 'no'}">${CO.SICON[st]} ${CO.SNAME[st]} L${need}</span>`; }).join('');
   const extras = r.chain.filter(c => c[0] === '+').length;
   const c = base.combo;
   let evo = '';
@@ -364,7 +374,7 @@ function previewHTML(id) {
     <div class="tags">${r.tags.map(tag).join('')}</div>
     <div class="pv-sec">Steps <span class="muted">· ${r.chain.length} Cook action${r.chain.length > 1 ? 's' : ''}${extras ? ` · $${extras} for extra ingredient${extras > 1 ? 's' : ''}` : ''}</span></div>${chain(r.chain)}
     <div class="pv-rew"><span>$${r.money}</span><span>⭐${r.vp}</span>${r.tier === 1 ? '<small>+1 VP Tier-1 bonus</small>' : ''}</div>
-    ${c ? `<div class="pv-sec">Combo</div><p class="pv-combo">${esc(CO.comboText(c))}</p>` : ''}
+    ${c ? `<div class="pv-sec">Combo</div><p class="pv-combo">${esc(CO.comboText(c, base))}</p>${comboChip(r.base)}` : ''}
     ${evo}
     ${mine.id !== r.id ? `<p class="pv-note">Your menu is upgraded: you cook <b>${esc(mine.name)}</b> ($${mine.money} · ⭐${mine.vp}).</p>` : ''}
     ${r.evolved ? `<p class="pv-note">Upgraded from ${esc(base.name)}; it fills ${esc(base.name)} orders.</p>` : ''}

@@ -18,80 +18,28 @@ const CFG = {
 const CODE = { P: 'prep', H: 'heat', S: 'pass', O: 'oven', C: 'cold' };
 const SNAME = { prep: 'Prep', heat: 'Heat', pass: 'Pass', oven: 'Oven', cold: 'Cold' };
 const SICON = { prep: '🔪', heat: '🔥', pass: '🍽️', oven: '🥖', cold: '🥶' };
-const ING = { VEG: 'Veg', GRAIN: 'Grain', DAIRY: 'Dairy', MEAT: 'Meat', FISH: 'Fish', SPICE: 'Spice' };
+const ING = { Veg: 'VEG', Grain: 'GRAIN', Dairy: 'DAIRY', Meat: 'MEAT', Fish: 'SEAFOOD', Spice: 'SPICED' }; // extra-ingredient steps → tag
 const cap = s => s.charAt(0) + s.slice(1).toLowerCase();
 
 // ───────────────────────── card data
-// Card catalogue plug-in point: everything from here to the end of EVENTS is data.
-// A CSV catalogue would replace the rc()/ev() calls (and SIGS / EVENTS) with rows that
-// produce the same shapes — see "Swapping in the full card catalogue" in README.md.
+// Recipes come from the card catalogue: data/cards.csv -> scripts/cards.js -> src/cards.js (CO_CARDS).
+// Each recipe: { id, name, tier, tags, chain: ['P','H','+Dairy'…], money, vp, gate: {heat:3}, bell, copies,
+//   combo, comboText, evolvesTo? }. combo.missing marks printed effects this build doesn't run yet.
+const CARDS = root.CO_CARDS || (typeof require === 'function' ? require('./cards.js') : null);
+if (!CARDS) throw new Error('COOK OFF: card data (cards.js) must load before engine.js');
 const R = {};      // all recipes incl. evolved forms
 const BASE = [];   // base recipe ids
-function rc(id, name, tier, tags, chain, money, vp, combo, copies, bell, extra) {
-  R[id] = Object.assign({ id, name, tier, tags, chain: chain.split(' '), money, vp, combo: combo || null, copies: copies || 1, bell: !!bell, base: id }, extra || {});
-  BASE.push(id);
+for (const c of CARDS.recipes) {
+  R[c.id] = Object.assign({}, c, { base: c.id, combo: c.combo || null, copies: c.copies || 1, bell: !!c.bell, gate: c.gate || {} });
+  BASE.push(c.id);
+  if (c.evolvesTo) { const e = c.evolvesTo; R[e.id] = Object.assign({}, e, { base: c.id, combo: null, copies: 0, bell: false, evolved: true, gate: e.gate || {} }); }
 }
-function ev(id, base, name, tier, tags, chain, money, vp) {
-  R[id] = { id, name, tier, tags, chain: chain.split(' '), money, vp, combo: null, copies: 0, bell: false, base, evolved: true };
-}
-const evo = (trig, to) => ({ t: 'evo', trig, to });
-const one = (cond, money, vp) => ({ t: 'one', cond, money: money || 0, vp: vp || 0 });
-const scale = (tag, per, max) => ({ t: 'scale', tag, per, max });
-const tempo = fx => ({ t: 'tempo', fx });
-
-// Tier 1 — two quick steps
-rc('fries', 'Fries', 1, ['FRIED', 'VEG'], 'P H', 4, 0, evo('DAIRY', 'cheesefries'), 3);
-rc('salad', 'Garden Salad', 1, ['COLD', 'VEG'], 'P S', 3, 1, scale('COLD', 3, 3), 3);
-rc('club', 'Club Sandwich', 1, ['COLD', 'GRAIN'], 'P S', 4, 0, one('GRILLED', 3), 3);
-rc('grilledcheese', 'Grilled Cheese', 1, ['GRILLED', 'DAIRY', 'GRAIN'], 'P H', 4, 1, one('VEG', 2), 3);
-rc('friedrice', 'Fried Rice', 1, ['FRIED', 'GRAIN'], 'P H', 4, 1, scale('FRIED', 3, 2), 3);
-rc('tomatosoup', 'Tomato Soup', 1, ['BOILED', 'VEG'], 'P H', 3, 1, evo('GRAIN', 'bisque'), 3);
-rc('garlicbread', 'Garlic Bread', 1, ['BAKED', 'GRAIN'], 'P O', 3, 1, one('DAIRY', 2), 3);
-rc('fruit', 'Fruit Plate', 1, ['COLD', 'VEG'], 'P C', 3, 1, scale('COLD', 3, 3), 2);
-rc('caprese', 'Caprese', 1, ['COLD', 'DAIRY', 'VEG'], 'P C', 4, 1, one('GRILLED', 0, 1), 2);
-rc('wings', 'Chicken Wings', 1, ['FRIED', 'MEAT'], 'P H', 4, 1, evo('SPICE', 'buffalo'), 3);
-rc('fishsticks', 'Fish Sticks', 1, ['FRIED', 'FISH'], 'P H', 4, 1, one('GRAIN', 2), 3);
-rc('nachos', 'Cheesy Nachos', 1, ['BAKED', 'DAIRY', 'SPICE'], 'P O', 4, 1, one('MEAT', 2), 2);
-// Tier 2 — three steps
-rc('burger', 'Cheeseburger', 2, ['GRILLED', 'DAIRY', 'MEAT'], 'P H S', 6, 3, evo('SPICE', 'baconburger'), 3);
-rc('pizza', 'Margherita Pizza', 2, ['BAKED', 'DAIRY', 'VEG'], 'P O S', 6, 3, one('MEAT', 3), 3);
-rc('noodles', 'Spicy Noodles', 2, ['BOILED', 'GRAIN', 'SPICE'], 'P H S', 6, 3, scale('SPICE', 2, 3), 3);
-rc('fishtacos', 'Fish Tacos', 2, ['GRILLED', 'FISH'], 'P H S', 6, 3, one('COLD', 3), 3);
-rc('roastchicken', 'Roast Chicken', 2, ['BAKED', 'MEAT'], 'P O S', 6, 4, scale('BAKED', 3, 3), 3);
-rc('lasagna', 'Lasagna', 2, ['BAKED', 'DAIRY', 'GRAIN'], 'P H O', 7, 4, evo('MEAT', 'meatlasagna'), 2);
-rc('poke', 'Poke Bowl', 2, ['COLD', 'FISH', 'GRAIN'], 'P C S', 6, 3, scale('FISH', 2, 3), 3);
-rc('stirfry', 'Beef Stir-fry', 2, ['FRIED', 'MEAT', 'VEG'], 'P H S', 6, 3, one('SPICE', 3), 3);
-rc('risotto', 'Mushroom Risotto', 2, ['BOILED', 'GRAIN', 'VEG'], 'P H S', 6, 3, evo('DAIRY', 'parmrisotto'), 2);
-rc('caesar', 'Caesar Salad', 2, ['COLD', 'DAIRY', 'VEG'], 'P C S', 5, 3, scale('DAIRY', 3, 2), 3);
-rc('fishchips', 'Fish & Chips', 2, ['FRIED', 'FISH', 'VEG'], 'P H S', 6, 3, scale('FRIED', 3, 3), 3);
-rc('chili', 'Chili Bowl', 2, ['BOILED', 'MEAT', 'SPICE'], 'P H S', 6, 3, one('GRAIN', 3), 3);
-rc('curry', 'Veggie Curry', 2, ['BOILED', 'VEG', 'SPICE'], 'P H S', 6, 3, one('DAIRY', 0, 1), 3);
-rc('pulledpork', 'Pulled Pork Sandwich', 2, ['BAKED', 'MEAT', 'GRAIN'], 'P O S', 6, 4, one('SPICE', 3), 2);
-rc('sundayroast', 'Sunday Roast', 2, ['BAKED', 'MEAT', 'VEG'], 'P O S', 7, 5, one('DAIRY', 3), 2, true);
-rc('seafoodplatter', 'Seafood Platter', 2, ['COLD', 'FISH'], 'P C S', 7, 5, scale('COLD', 3, 2), 2, true);
-// Tier 3 — long premium chains, Tempo combos
-rc('steak', 'Signature Steak', 3, ['GRILLED', 'MEAT'], 'P H S', 4, 7, tempo('slot'), 2, true);
-rc('wellington', 'Beef Wellington', 3, ['BAKED', 'MEAT'], 'H P O', 5, 9, tempo('extra'), 1, true);
-rc('lobster', 'Lobster Thermidor', 3, ['BOILED', 'FISH', 'DAIRY'], 'P H +Dairy O', 5, 8, tempo('slot'), 1, true);
-rc('duck', "Duck à l'Orange", 3, ['BAKED', 'MEAT'], 'P H O S', 5, 8, tempo('extra'), 1);
-rc('omakase', 'Sushi Omakase', 3, ['COLD', 'FISH', 'GRAIN'], 'P C P S', 5, 8, tempo('extra'), 1);
-rc('truffle', 'Truffle Pasta', 3, ['BOILED', 'GRAIN', 'DAIRY'], 'P H +Dairy S', 5, 7, tempo('slot'), 1, true);
-rc('lamb', 'Rack of Lamb', 3, ['GRILLED', 'MEAT', 'SPICE'], 'P H +Spice S', 5, 8, tempo('extra'), 1);
-rc('souffle', 'Cheese Soufflé', 3, ['BAKED', 'DAIRY'], 'P P O', 4, 7, tempo('extra'), 1);
-rc('paella', 'Seafood Paella', 3, ['BOILED', 'FISH', 'GRAIN', 'SPICE'], 'P H +Spice S', 5, 7, tempo('slot'), 1, true);
-// Evolution deck — evolved forms (cost +1 ingredient)
-ev('cheesefries', 'fries', 'Cheese Fries', 1, ['FRIED', 'VEG', 'DAIRY'], 'P H +Dairy', 6, 1);
-ev('bisque', 'tomatosoup', 'Tomato Bisque', 1, ['BOILED', 'VEG', 'GRAIN'], 'P H +Dairy', 5, 2);
-ev('buffalo', 'wings', 'Buffalo Wings', 1, ['FRIED', 'MEAT', 'SPICE'], 'P H +Spice', 6, 2);
-ev('baconburger', 'burger', 'Bacon Burger', 2, ['GRILLED', 'DAIRY', 'MEAT'], 'P H +Meat S', 7, 4);
-ev('meatlasagna', 'lasagna', 'Meat Lasagna', 2, ['BAKED', 'DAIRY', 'GRAIN', 'MEAT'], 'P H +Meat O', 9, 5);
-ev('parmrisotto', 'risotto', 'Parmesan Risotto', 2, ['BOILED', 'GRAIN', 'VEG', 'DAIRY'], 'P H +Dairy S', 8, 4);
 
 // Signatures — prestige dishes (reqs = minimum station levels; also need Fridge or Freezer)
 const SIGS = [
   { id: 'tomahawk', name: 'Tomahawk Feast', arch: 'Grill Master', tags: ['GRILLED', 'MEAT'], chain: 'P H H +Spice S'.split(' '), money: 8, vp: 15, req: { heat: 3, pass: 2 } },
   { id: 'patisserie', name: "Pâtissier's Masterpiece", arch: 'Baker', tags: ['BAKED', 'DAIRY'], chain: 'P H O +Dairy S'.split(' '), money: 8, vp: 15, req: { oven: 3, heat: 2 } },
-  { id: 'imperial', name: 'Imperial Omakase', arch: 'Fish Master', tags: ['COLD', 'FISH'], chain: 'P C P C S'.split(' '), money: 8, vp: 15, req: { cold: 3, prep: 2 } },
+  { id: 'imperial', name: 'Imperial Omakase', arch: 'Fish Master', tags: ['COLD', 'SEAFOOD'], chain: 'P C P C S'.split(' '), money: 8, vp: 15, req: { cold: 3, prep: 2 } },
   { id: 'harvest', name: 'Harvest Banquet', arch: 'Throughput', tags: ['COLD', 'VEG'], chain: 'P P P C S'.split(' '), money: 8, vp: 16, req: { prep: 3, pass: 3, cold: 1 } },
   { id: 'goldentower', name: 'Golden Fry Tower', arch: 'Fry Cook', tags: ['FRIED', 'VEG', 'DAIRY'], chain: 'P H H +Dairy S'.split(' '), money: 8, vp: 15, req: { heat: 3, prep: 2 } },
 ];
@@ -107,13 +55,51 @@ const EVENTS = [
   { id: 'happy', kind: 'board', name: 'Happy Hour', text: 'Tier-1 orders pay +$1 this Shift.' },
 ];
 
-function comboText(c) {
+// Printed card text when we have it; otherwise a generated description.
+function comboText(c, rec) {
   if (!c) return '';
+  if (rec && rec.comboText) return rec.comboText;
   if (c.t === 'evo') { const e = R[c.to]; return `Serve after any ${cap(c.trig)} dish → permanently upgrade to ${e.name} ($${e.money}/${e.vp}).`; }
-  if (c.t === 'one') return `If you've served a ${cap(c.cond)} dish: gain ${c.money ? '$' + c.money : ''}${c.vp ? c.vp + ' VP' : ''} (once).`;
-  if (c.t === 'scale') return `+1 VP per ${c.per} ${cap(c.tag)} dishes served, max +${c.max}.`;
-  if (c.t === 'tempo') return c.fx === 'extra' ? 'Tempo: +1 Cook action next turn.' : 'Tempo: +1 personal-queue slot next Shift.';
+  if (c.t === 'one') return `${c.cond ? `If you've served ${c.min > 1 ? c.min + '+' : 'a'} ${cap(c.cond)} dish${c.min > 1 ? 'es' : ''}: gain` : 'Gain'} ${c.money ? '$' + c.money : ''}${c.vp ? c.vp + ' VP' : ''} (once).`;
+  if (c.t === 'scale') return c.unit === 'money' ? `+$1 per ${cap(c.tag)} dish served, max +$${c.max}.` : `+1 VP per ${c.per} ${cap(c.tag)} dishes served, max +${c.max}.`;
+  if (c.t === 'tempo') return TEMPO_TEXT[c.fx] || '';
   return '';
+}
+const TEMPO_TEXT = { extra: 'Tempo: +1 Cook action next turn.', action: 'Tempo: +1 Cook action this turn.', slot: 'Tempo: +1 personal-queue slot next Shift.', claim2: 'Tempo: reserve a second order this turn.' };
+// Where a player stands on a recipe's combo, mirroring serve(). Pure; for display.
+// state: 'done' (claimed / upgraded / maxed), 'active' (pays on the next serve), 'ready' (condition met,
+// fires on the next serve), 'pending' (condition not met yet), 'always' (Tempo), 'off' (no combo applies).
+// `missing` (if set) names the printed part this build doesn't run yet.
+function comboStatus(G, p, baseId) {
+  const rec = R[baseId], c = rec && rec.combo;
+  if (!c) return { state: 'off', text: '' };
+  const miss = c.missing ? { missing: c.missing } : {};
+  if (c.t === 'text') return { state: 'off', text: 'Not in this build yet', missing: c.missing };
+  const n = t => p.served[t] || 0;
+  if (c.t === 'evo') {
+    if (p.evolved[baseId]) return { state: 'done', text: `Upgraded to ${R[c.to].name}` };
+    return n(c.trig) > 0 ? { state: 'ready', text: `${cap(c.trig)} served: your next serve upgrades it` }
+      : { state: 'pending', text: `Serve a ${cap(c.trig)} dish first` };
+  }
+  if (p.evolved[baseId]) return { state: 'off', text: 'No combo on your upgraded version' };
+  if (c.t === 'one') {
+    const gain = [c.money ? '$' + c.money : '', c.vp ? '+' + c.vp + ' VP' : ''].filter(Boolean).join(' ') || 'its effect';
+    if (p.once[baseId]) return Object.assign({ state: 'done', text: `Claimed (${gain})` }, miss);
+    if (!c.cond) return Object.assign({ state: 'ready', text: `${gain} on your next serve` }, miss);
+    const min = c.min || 1;
+    return n(c.cond) >= min ? Object.assign({ state: 'ready', text: `${cap(c.cond)} served: ${gain} on your next serve` }, miss)
+      : Object.assign({ state: 'pending', text: min > 1 ? `${n(c.cond)}/${min} ${cap(c.cond)} served` : `Serve a ${cap(c.cond)} dish first` }, miss);
+  }
+  if (c.t === 'scale') {
+    const after = n(c.tag) + (formOf(p, baseId).tags.includes(c.tag) ? 1 : 0); // serve() counts this dish too
+    const b = Math.min(c.max, Math.floor(after / c.per)), unit = v => c.unit === 'money' ? '+$' + v : '+' + v + ' VP';
+    if (b >= c.max) return { state: 'done', text: `Maxed: ${unit(b)} per serve (${n(c.tag)} ${cap(c.tag)} served)` };
+    if (b > 0) return { state: 'active', text: `${unit(b)} on your next serve (${n(c.tag)} ${cap(c.tag)} served)` };
+    const need = c.per - after;
+    return { state: 'pending', text: `${n(c.tag)} ${cap(c.tag)} served: serve ${need} more ${cap(c.tag)} dish${need > 1 ? 'es' : ''} before this pays ${unit(1)}` };
+  }
+  if (c.t === 'tempo') return Object.assign({ state: 'always', text: 'Triggers every time you serve it' }, miss);
+  return { state: 'off', text: '' };
 }
 function stepLabel(code) { return code[0] === '+' ? code : SNAME[CODE[code]]; }
 
@@ -121,14 +107,16 @@ function stepLabel(code) { return code[0] === '+' ? code : SNAME[CODE[code]]; }
 function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function shuffle(G, a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(G.rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function log(G, msg, cls, pid) { G.log.push({ msg, cls: cls || '', pid: pid == null ? -1 : pid, shift: G.shift }); if (G.log.length > 400) G.log.shift(); }
-function gate(st, tier) { if (st === 'heat') return tier; if (st === 'oven' || st === 'cold') return Math.max(1, tier - 1); return 1; }
+// Station level a recipe needs: whatever its card prints ("Heat L3"), otherwise just a built station.
+function needLevel(rec, st) { return (rec && rec.gate && rec.gate[st]) || 1; }
+function canCookChain(p, rec) { return rec.chain.every(code => code[0] === '+' || p.st[CODE[code]] >= needLevel(rec, CODE[code])); }
 function depth(p) { const m = p.workers.markets; return (m >= 3 ? 3 : m >= 2 ? 2 : 1) + p.slotBonus; }
 function wip(p) { return p.dishes.reduce((a, d) => a + d.steps.filter(s => s.comp).length, 0); }
 function stored(p, where) { let n = 0; for (const d of p.dishes) for (const s of d.steps) if (s.comp && s.comp.store === where) n++; return n; }
 function formOf(p, baseId) { return R[p.evolved[baseId] || baseId]; }
 function shelfFor(dish, code) {
   if (code[0] === '+') return CFG.SHELF.X;
-  if (code === 'P' && dish.tags.includes('FISH')) return CFG.SHELF.FISH_P;
+  if (code === 'P' && dish.tags.includes('SEAFOOD')) return CFG.SHELF.FISH_P;
   return CFG.SHELF[code];
 }
 
@@ -141,7 +129,7 @@ function newGame(opts) {
     total: 4, pendingHire: 0, workers: { cooks: 3, markets: 1 }, assigned: false,
     st: { prep: 1, heat: 1, pass: 1, oven: 0, cold: 0 }, fridge: false, freezer: false,
     dishes: [], ready: [], pq: [], served: {}, servedList: [], once: {}, evolved: {}, spoiled: 0, delivered: 0, unpaid: 0,
-    actionsLeft: 0, used: {}, claimed: false, extraNext: 0, slotNext: 0, slotBonus: 0, shiftDeliveries: 0, claims: [], sigDone: null,
+    actionsLeft: 0, used: {}, claimed: false, extraClaims: 0, extraNext: 0, slotNext: 0, slotBonus: 0, shiftDeliveries: 0, claims: [], sigDone: null,
   }));
   G.first = opts.first || 0;
   G.sigs = shuffle(G, SIGS.slice()).slice(0, G.players.length + 1).map(s => Object.assign({}, s, { claimedBy: null }));
@@ -220,7 +208,7 @@ function cur(G) { return G.players[G.order[G.turnPos]]; }
 
 function beginTurn(G) {
   const p = cur(G);
-  p.used = {}; p.claimed = false; p.actionsLeft = p.workers.cooks + p.extraNext; p.extraNext = 0;
+  p.used = {}; p.claimed = false; p.extraClaims = 0; p.actionsLeft = p.workers.cooks + p.extraNext; p.extraNext = 0;
   // 01 Age your prep
   const amt = G.fx.heatwave ? 2 : 1;
   for (const d of p.dishes) for (const s of d.steps) {
@@ -290,7 +278,7 @@ function checkCook(G, p, dish, isNew) {
   }
   const st = CODE[code], lvl = p.st[st];
   if (lvl < 1) return no(`Build the ${SNAME[st]} station first`);
-  if (!dish.sig) { const need = gate(st, dish.tier); if (lvl < need) return no(`Needs ${SNAME[st]} level ${need}`); }
+  if (!dish.sig) { const need = needLevel(R[dish.rid], st); if (lvl < need) return no(`Needs ${SNAME[st]} level ${need}`); }
   if ((p.used[st] || 0) >= lvl) return no(`${SNAME[st]} is busy (level ${lvl} = ${lvl} cook${lvl > 1 ? 's' : ''}/turn)`);
   return { ok: true, idx, code, cost: 0, st };
 }
@@ -364,10 +352,10 @@ function reserve(G, p, qi) {
   if (G.phase !== 'turn' || cur(G) !== p) return 'Not your turn';
   const card = G.queue[qi]; if (!card) return 'No such order';
   if (p.workers.markets < 1) return 'Needs a Marketer';
-  if (p.claimed) return 'Already reserved an order this turn';
+  if (p.claimed && p.extraClaims < 1) return 'Already reserved an order this turn';
   if (p.pq.length >= depth(p)) return `Personal queue full (${depth(p)})`;
   if (R[card.id].tier === 3 && p.workers.markets < 3) return 'Reserving Tier-3 needs 3 Marketers';
-  p.claimed = true; p.pq.push(card); queueRemove(G, qi);
+  if (p.claimed) p.extraClaims--; p.claimed = true; p.pq.push(card); queueRemove(G, qi);
   log(G, `${p.name} reserves ${R[card.id].name}.`, 'order', p.id);
   return null;
 }
@@ -406,9 +394,14 @@ function serve(G, p, dishUid, src, idx) {
   const c = rec.combo;
   if (c && !form.evolved) {
     if (c.t === 'evo' && (before[c.trig] || 0) > 0 && !p.evolved[rec.id]) { p.evolved[rec.id] = c.to; notes.push(`Menu upgraded → ${R[c.to].name}!`); }
-    if (c.t === 'one' && !p.once[rec.id] && (before[c.cond] || 0) > 0) { p.once[rec.id] = true; p.money += c.money; p.comboVP += c.vp; notes.push(`Combo: ${c.money ? '+$' + c.money : '+' + c.vp + ' VP'}`); }
-    if (c.t === 'scale') { const b = Math.min(c.max, Math.floor((p.served[c.tag] || 0) / c.per)); if (b > 0) { p.comboVP += b; notes.push(`Combo: +${b} VP`); } }
-    if (c.t === 'tempo') { if (c.fx === 'extra') p.extraNext++; else p.slotNext++; notes.push(c.fx === 'extra' ? 'Tempo: +1 action next turn' : 'Tempo: +1 queue slot next Shift'); }
+    if (c.t === 'one' && !p.once[rec.id] && (!c.cond || (before[c.cond] || 0) >= (c.min || 1))) { p.once[rec.id] = true; p.money += c.money; p.comboVP += c.vp; notes.push(`Combo: ${c.money ? '+$' + c.money : '+' + c.vp + ' VP'}`); }
+    if (c.t === 'scale') { const b = Math.min(c.max, Math.floor((p.served[c.tag] || 0) / c.per)); if (b > 0) { if (c.unit === 'money') { p.money += b; notes.push(`Combo: +$${b}`); } else { p.comboVP += b; notes.push(`Combo: +${b} VP`); } } }
+    if (c.t === 'tempo') {
+      if (c.fx === 'extra') { p.extraNext++; notes.push('Tempo: +1 action next turn'); }
+      else if (c.fx === 'action') { p.actionsLeft++; notes.push('Tempo: +1 Cook action now'); }
+      else if (c.fx === 'claim2') { p.extraClaims++; notes.push('Tempo: reserve a second order this turn'); }
+      else { p.slotNext++; notes.push('Tempo: +1 queue slot next Shift'); }
+    }
   }
   log(G, `💰 ${p.name} serves ${dish.name}: +$${money}, +${vp} VP${notes.length ? ' (' + notes.join('; ') + ')' : ''}.`, 'good', p.id);
   if (rec.tier === 3) claimEvent(G, p, 'critic');
@@ -482,13 +475,13 @@ function aiStep(G, p) {
   for (const d of p.ready) { const o = bestOrderFor(G, p, d.base); if (o && (!bestServe || o.v > bestServe.o.v)) bestServe = { d, o }; }
   if (bestServe) { const r = serve(G, p, bestServe.d.uid, bestServe.o.src, bestServe.o.idx); if (r.ok) return 'serve'; }
   // 2. reserve a good order we are about to cook
-  if (p.workers.markets >= 1 && !p.claimed && p.pq.length < depth(p)) {
+  if (p.workers.markets >= 1 && (!p.claimed || p.extraClaims > 0) && p.pq.length < depth(p)) {
     let pick = null;
     G.queue.forEach((c, i) => {
       const rec = R[c.id]; if (rec.tier === 3 && p.workers.markets < 3) return;
       const have = p.ready.some(d => d.base === c.id) || p.dishes.some(d => d.base === c.id);
       const f = formOf(p, c.id);
-      const feasible = f.chain.every(code => code[0] === '+' || (p.st[CODE[code]] >= Math.max(1, code === 'H' ? rec.tier : (code === 'O' || code === 'C') ? gate(CODE[code], rec.tier) : 1)));
+      const feasible = canCookChain(p, f);
       if (!have && !(feasible && rec.tier >= 2 && f.money + f.vp >= 9)) return;
       const v = f.money + 1.3 * f.vp + (have ? 6 : 0); if (!pick || v > pick.v) pick = { v, i };
     });
@@ -519,7 +512,7 @@ function aiStep(G, p) {
     const o = bestOrderFor(G, p, base); if (!o) continue;
     const h = hypotheticalOk(G, p, base); if (!h.ok) continue;
     // full-chain feasibility: every station in the chain must be available at its gate level
-    if (!f.chain.every(code => code[0] === '+' || (p.st[CODE[code]] >= (code === 'H' ? f.tier : (code === 'O' || code === 'C') ? gate(CODE[code], f.tier) : 1)))) continue;
+    if (!canCookChain(p, f)) continue;
     const steps = f.chain.length;
     if (queued + steps > p.actionsLeft + nextCooks) continue;
     if (G.fx.heatwave && (steps > p.actionsLeft || f.chain.includes('O'))) continue; // food spoils twice as fast: finish it now or not at all
@@ -564,6 +557,6 @@ function aiStep(G, p) {
 }
 
 root.CO = { CFG, R, BASE, SIGS, EVENTS, CODE, SNAME, SICON, ING, newGame, assignWorkers, cur, beginTurn, endTurn, checkCook, cook, newDish, abandonDish, storeComp, thaw,
-  buildInfo, build, reserve, serve, canServe, sigStatus, startSig, score, aiStep, aiMarkets, comboText, stepLabel, depth, wip, stored, formOf, gate, cap, shelfFor, endGame };
+  buildInfo, build, reserve, serve, canServe, sigStatus, startSig, score, aiStep, aiMarkets, comboText, comboStatus, stepLabel, depth, wip, stored, formOf, needLevel, canCookChain, cap, shelfFor, endGame };
 if (typeof module !== 'undefined') module.exports = root.CO;
 })(typeof window !== 'undefined' ? window : globalThis);
