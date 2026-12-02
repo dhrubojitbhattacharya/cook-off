@@ -4,11 +4,19 @@
   --veg:#8CC59A; --grain:#EBCB6B; --dairy:#C5DBEC; --meat:#E07C72; --fish:#79BFD3; --spice:#F4A25A;
   --line:2px solid var(--ink); --sh:0 3px 0 var(--ink); --r:12px;
   --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; /* spacing scale */
+  --wood:#2F5A43; --wood-d:#244735; --wood-l:#3B6C51;           /* green-stained wooden table */
+  --steel:#C9D1D7; --steel-d:#A9B4BC; --steel-ink:#3D474E;      /* kitchen counter */
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0}
-body{font-family:ui-rounded,"Segoe UI",system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--cream);
-  background-image:linear-gradient(var(--tile) 1px,transparent 1px),linear-gradient(90deg,var(--tile) 1px,transparent 1px);background-size:36px 36px;
+body{font-family:ui-rounded,"Segoe UI",system-ui,-apple-system,sans-serif;color:var(--ink);background-color:var(--wood);
+  /* planks (seams every 220px) + grain lines + tone variation across each plank */
+  background-image:
+    repeating-linear-gradient(90deg,rgba(0,0,0,.32) 0 2px,rgba(255,255,255,.05) 2px 3px,transparent 3px 220px),
+    repeating-linear-gradient(91deg,transparent 0 7px,rgba(0,0,0,.06) 7px 8px,transparent 8px 19px,rgba(255,255,255,.035) 19px 21px,transparent 21px 31px),
+    repeating-linear-gradient(89.3deg,transparent 0 43px,rgba(0,0,0,.08) 43px 45px,transparent 45px 97px),
+    repeating-linear-gradient(90deg,var(--wood-d) 0,var(--wood) 60px,var(--wood-l) 120px,var(--wood) 170px,var(--wood-d) 220px);
+  background-attachment:fixed;
   font-size:14px;line-height:1.4;padding-bottom:96px}
 button{font:inherit;color:inherit;cursor:pointer}
 h1,h2,h3{margin:0}
@@ -39,6 +47,12 @@ h1,h2,h3{margin:0}
 .count{font-size:11px;letter-spacing:0;color:var(--ink);background:var(--cream);border:1.5px solid var(--ink);border-radius:99px;padding:0 7px;font-weight:800}
 .grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:var(--s4);align-items:start}
 .col>.panel:last-child{margin-bottom:0}
+/* brushed-steel kitchen counter */
+.panel.steel{--ink2:var(--steel-ink);background-color:var(--steel);
+  background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.18) 0 1px,transparent 1px 3px,rgba(0,0,0,.025) 3px 4px),
+    linear-gradient(160deg,#DCE2E6 0%,var(--steel) 45%,var(--steel-d) 100%)}
+.panel.steel .sec{border-top-color:rgba(61,71,78,.35)}
+.panel.steel .stn.off{background:repeating-linear-gradient(45deg,#E4E8EB,#E4E8EB 6px,#D6DCE0 6px,#D6DCE0 12px)}
 .sec{margin-top:var(--s4);padding-top:var(--s4);border-top:1.5px dashed #d8ccb6}
 .sechd{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);margin-bottom:var(--s3)}
 .hint{margin:var(--s2) 0 0;font-size:11px;color:var(--ink2)}
@@ -48,7 +62,7 @@ h1,h2,h3{margin:0}
 /* events */
 .events{display:flex;flex-wrap:wrap;gap:var(--s2);margin-bottom:var(--s4)}
 .ev{border:var(--line);border-radius:10px;padding:var(--s2) var(--s3);font-size:12px;background:#fff;max-width:340px}
-.ev b{display:block}.ev.claim{background:#FFF1C9}.ev.board{background:#DDEBF3}.ev.done{opacity:.55;text-decoration:line-through}
+.ev b{display:block}.ev.claim{background:#FFF1C9}.ev.board{background:#DDEBF3}.ev.done{background:#E9E3D6;color:var(--ink2);text-decoration:line-through}
 
 /* orders */
 .rail{display:flex;gap:var(--s3);overflow-x:auto;padding:var(--s2) 2px var(--s2);scroll-snap-type:x proximity}
@@ -168,6 +182,9 @@ table.sc{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
 table.sc th,table.sc td{border-bottom:1.5px solid var(--tile);padding:4px 6px;text-align:right}
 table.sc th:first-child,table.sc td:first-child{text-align:left}
 table.sc tr.win td{background:#FFF1C9;font-weight:900}
+.tip{display:none;position:fixed;z-index:70;max-width:260px;background:var(--ink);color:#fff;font-size:12px;font-weight:600;line-height:1.35;
+  padding:6px 10px;border-radius:8px;box-shadow:0 3px 0 rgba(0,0,0,.25);pointer-events:none;white-space:pre-line}
+.events .ev{box-shadow:var(--sh)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;background:var(--ink);color:#fff;padding:8px 14px;border-radius:99px;font-weight:700;z-index:60;max-width:92vw;text-align:center;box-shadow:0 3px 0 rgba(0,0,0,.3)}
 .thinking{display:inline-block;animation:pulse .6s infinite alternate}
 .muted{color:var(--ink2)}
