@@ -28,7 +28,16 @@ h1,h2,h3{margin:0}
 .logo{font-family:Georgia,"Times New Roman",serif;font-weight:900;font-size:24px;letter-spacing:1px;color:var(--red)}
 .logo small{display:block;font:700 9px ui-rounded,system-ui;letter-spacing:2.5px;color:var(--ink2);margin-top:-3px}
 .pill{display:inline-flex;align-items:center;gap:5px;border:var(--line);border-radius:99px;padding:3px 10px;font-weight:700;background:var(--cream);white-space:nowrap}
-.pill.bell{background:var(--mustard);animation:pulse 1s infinite alternate}
+.pill.bell{background:var(--red);color:#fff;animation:pulse .6s infinite alternate}
+.bellbar{display:flex;align-items:center;gap:var(--s3);margin-bottom:var(--s4);padding:var(--s3) var(--s4);border:var(--line);border-radius:var(--r);box-shadow:var(--sh);color:var(--ink);
+  background:repeating-linear-gradient(135deg,var(--mustard) 0 18px,#FFD978 18px 36px)}
+.bellbar b{font-size:16px}.bellbar small{display:block;font-weight:600}
+.bellicon{font-size:30px;display:inline-block;transform-origin:50% 10%;animation:ring 1.2s ease-in-out infinite}
+.bellcard{text-align:center;border-color:var(--ink);background:linear-gradient(180deg,#FFF6DC,var(--paper) 40%)}
+.bellcard .row{justify-content:center!important}
+.bigbell{font-size:64px;line-height:1;display:inline-block;transform-origin:50% 10%;animation:ring 1s ease-in-out 3}
+@keyframes ring{0%,100%{transform:rotate(0)}15%{transform:rotate(18deg)}30%{transform:rotate(-16deg)}45%{transform:rotate(12deg)}60%{transform:rotate(-8deg)}75%{transform:rotate(4deg)}}
+@media (prefers-reduced-motion:reduce){.bellicon,.bigbell,.pill.bell{animation:none}}
 .spacer{flex:1}
 .who{font-weight:800}
 .btn{border:var(--line);background:var(--paper);border-radius:10px;padding:6px 12px;font-weight:800;box-shadow:0 2px 0 var(--ink);transition:transform .06s}

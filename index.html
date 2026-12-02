@@ -30,7 +30,16 @@ h1,h2,h3{margin:0}
 .logo{font-family:Georgia,"Times New Roman",serif;font-weight:900;font-size:24px;letter-spacing:1px;color:var(--red)}
 .logo small{display:block;font:700 9px ui-rounded,system-ui;letter-spacing:2.5px;color:var(--ink2);margin-top:-3px}
 .pill{display:inline-flex;align-items:center;gap:5px;border:var(--line);border-radius:99px;padding:3px 10px;font-weight:700;background:var(--cream);white-space:nowrap}
-.pill.bell{background:var(--mustard);animation:pulse 1s infinite alternate}
+.pill.bell{background:var(--red);color:#fff;animation:pulse .6s infinite alternate}
+.bellbar{display:flex;align-items:center;gap:var(--s3);margin-bottom:var(--s4);padding:var(--s3) var(--s4);border:var(--line);border-radius:var(--r);box-shadow:var(--sh);color:var(--ink);
+  background:repeating-linear-gradient(135deg,var(--mustard) 0 18px,#FFD978 18px 36px)}
+.bellbar b{font-size:16px}.bellbar small{display:block;font-weight:600}
+.bellicon{font-size:30px;display:inline-block;transform-origin:50% 10%;animation:ring 1.2s ease-in-out infinite}
+.bellcard{text-align:center;border-color:var(--ink);background:linear-gradient(180deg,#FFF6DC,var(--paper) 40%)}
+.bellcard .row{justify-content:center!important}
+.bigbell{font-size:64px;line-height:1;display:inline-block;transform-origin:50% 10%;animation:ring 1s ease-in-out 3}
+@keyframes ring{0%,100%{transform:rotate(0)}15%{transform:rotate(18deg)}30%{transform:rotate(-16deg)}45%{transform:rotate(12deg)}60%{transform:rotate(-8deg)}75%{transform:rotate(4deg)}}
+@media (prefers-reduced-motion:reduce){.bellicon,.bigbell,.pill.bell{animation:none}}
 .spacer{flex:1}
 .who{font-weight:800}
 .btn{border:var(--line);background:var(--paper);border-radius:10px;padding:6px 12px;font-weight:800;box-shadow:0 2px 0 var(--ink);transition:transform .06s}
@@ -510,14 +519,14 @@ function queueAdvance(G, times) { // conveyor: oldest card leaves the back; if i
   for (let i = 0; i < times; i++) {
     const gone = G.queue.pop();
     if (gone && R[gone.id].bell && !G.bellRung && bellLocked(G)) log(G, `${R[gone.id].name} aged off the queue (the bell can't ring in the first round).`, 'bell');
-    else if (gone && R[gone.id].bell && !G.bellRung) { G.bellRung = true; log(G, `🔔 The rush passed: ${R[gone.id].name} aged off the queue. The bell rings!`, 'bell'); }
+    else if (gone && R[gone.id].bell && !G.bellRung) { G.bellRung = true; G.bellBy = G.lastBell = { aged: true, dish: R[gone.id].name, round: G.round, shift: G.shift }; log(G, `🔔 The rush passed: ${R[gone.id].name} aged off the queue. The bell rings!`, 'bell'); }
     fillQueue(G);
   }
 }
 
 // ───────────────────────── shifts & turns
 function startShift(G) {
-  G.shift++; G.round = 1; G.bellRung = false;
+  G.shift++; G.round = 1; G.bellRung = false; G.bellBy = null;
   G.events = [];
   const n = G.shift >= 2 && G.rng() < 0.5 ? 2 : 1;
   for (let i = 0; i < n; i++) {
@@ -743,7 +752,7 @@ function serve(G, p, dishUid, src, idx) {
   if (form.tags.includes('COLD')) claimEvent(G, p, 'blogger');
   claimEvent(G, p, 'caterer');
   if (rec.bell && !G.bellRung && bellLocked(G)) log(G, `🔕 ${p.name} serves a Dinner, but the bell can't ring in the first round.`, 'bell', p.id);
-  else if (rec.bell && !G.bellRung) { G.bellRung = true; log(G, `🔔 ${p.name} serves a Dinner — the bell rings! The Shift ends after this round.`, 'bell', p.id); }
+  else if (rec.bell && !G.bellRung) { G.bellRung = true; G.bellBy = G.lastBell = { pid: p.id, dish: dish.name, round: G.round, shift: G.shift }; log(G, `🔔 ${p.name} serves a Dinner — the bell rings! The Shift ends after this round.`, 'bell', p.id); }
   return { ok: true, money, vp, notes };
 }
 
@@ -1063,6 +1072,25 @@ function servedPanel(p) {
     ${upg ? `<div class="upg">🔧 Menu upgrades: ${upg}</div>` : ''}</section>`;
 }
 
+// ───────── the Dinner bell
+function bellTurnsLeft() {
+  // players still to act this round (the current player included if mid-turn); with Slow Night the Shift runs to round minRounds
+  const left = G.order.slice(G.turnPos).map(i => G.players[i].name);
+  return left;
+}
+function bellSummary() {
+  const b = G.lastBell || {};
+  const who = b.aged ? `${esc(b.dish)} aged off the order queue — the rush has passed.` : b.pid != null ? `<b>${esc(G.players[b.pid].name)}</b> served a Dinner: ${esc(b.dish)}.` : '';
+  const slow = G.round < G.minRounds ? ` (Slow Night: the Shift runs until the end of round ${G.minRounds}.)` : '';
+  return { who, slow };
+}
+function bellBanner() {
+  if (!G.bellRung || G.over) return '';
+  const left = bellTurnsLeft(), { who, slow } = bellSummary();
+  return `<div class="bellbar" role="status"><span class="bellicon">🔔</span><div><b>${G.round < G.minRounds ? 'Dinner bell rung' : 'Last round!'}</b> The Shift ends when this round finishes.${slow}
+    <small>${who} Still to play this round: ${left.length ? left.map(esc).join(', ') : 'none'}.</small></div></div>`;
+}
+
 // ───────── main render
 function render() {
   if (!G) return;
@@ -1073,8 +1101,9 @@ function render() {
   $('#app').innerHTML = `<div class="checker"></div><div class="wrap">
   <div class="top"><div class="logo">COOK OFF<small>THE CHEF'S GAME</small></div>
     <span class="pill">Shift ${G.shift}/${CFG.MAX_SHIFTS}</span><span class="pill">Round ${G.round}</span>
-    <span class="pill ${G.bellRung ? 'bell' : ''}">${G.bellRung ? '🔔 Bell rung — Shift ends after this round' : CO.bellLocked(G) ? '🔕 Bell locked this round' : '🔔 Bell quiet'}</span>
+    <span class="pill ${G.bellRung ? 'bell' : ''}">${G.bellRung ? '🔔 LAST ROUND — Shift ends after this round' : CO.bellLocked(G) ? '🔕 Bell locked this round' : '🔔 Bell quiet'}</span>
     <span class="spacer"></span><button class="btn sm" data-act="rules">Rules</button><button class="btn sm" data-act="newgame">New game</button></div>
+  ${bellBanner()}
   ${evs ? `<div class="events">${evs}</div>` : ''}
   <section class="panel"><h2>Order queue <span class="r">Newest ← → oldest (leaves soon)</span></h2>
     <div class="rail">${G.queue.map((c, i) => orderCard(c, i, 'queue')).join('')}</div>
@@ -1102,9 +1131,11 @@ function render() {
     <div class="panel"><h2>Opponents</h2>${G.players.slice(1).map(oppCard).join('')}</div>
     <div class="panel"><h2>Kitchen log</h2><div class="log" id="log">${G.log.slice(-60).map(l => `<div class="${l.cls} ${l.pid === 0 ? 'me' : ''}">${esc(l.msg)}</div>`).join('')}</div></div>
   </div></div></div>
-  <div class="bar"><div class="info">${G.over ? 'Game over' : myTurn ? `Your turn — ${me.actionsLeft} Cook action${me.actionsLeft === 1 ? '' : 's'} left` : cp ? `<span class="thinking">👨‍🍳</span> ${esc(cp.name)} is cooking…` : ''}<small>${myTurn ? 'Cook, build, reserve, serve — then end your turn.' : 'Watch the log. You act when it\'s your turn.'}</small></div>
+  <div class="bar"><div class="info">${G.over ? 'Game over' : myTurn ? `Your turn — ${me.actionsLeft} Cook action${me.actionsLeft === 1 ? '' : 's'} left` : cp ? `<span class="thinking">👨‍🍳</span> ${esc(cp.name)} is cooking…` : ''}<small>${G.bellRung && !G.over ? '🔔 Last round of the Shift. ' : ''}${myTurn ? 'Cook, build, reserve, serve — then end your turn.' : 'Watch the log. You act when it\'s your turn.'}</small></div>
     <button class="btn pri ${myTurn ? '' : 'dis'}" data-act="end" data-why="Not your turn">End turn ▸</button></div>`;
   const lg = $('#log'); if (lg) lg.scrollTop = lg.scrollHeight;
+  const lb = G.lastBell; // one popup per bell, even when the bell ended the Shift before we could render it ringing
+  if (lb && !G.over && ui.bellShift !== lb.shift) { ui.bellShift = lb.shift; if (ui.modal !== 'over') { ui.bellPrev = ui.modal; ui.modal = 'bell'; } }
   hideTip(); addTips($('#app'));
   renderModal(); restoreTip(); pvCheck();
 }
@@ -1179,6 +1210,17 @@ function renderModal() {
       <h3>The end</h3><ul><li>The first <b>Signature</b> plated ends the game instantly. Claim only when you're ahead! Each needs two high-level stations and cold storage.</li>
       <li>House rule for this web build: the game also ends after Shift ${CFG.MAX_SHIFTS}.</li></ul>
       <p class="muted" style="font-size:12px">Card set: the ${CO.BASE.length}-recipe catalogue. Combos marked ⚠ have printed effects this web build doesn't run yet. The queue also advances one slot each round so the Dinner backstop works.</p></div>`;
+  } else if (ui.modal === 'bell') {
+    const { who, slow } = bellSummary(), left = bellTurnsLeft(), ended = G.lastBell && G.lastBell.shift !== G.shift;
+    h = ended ? `<div class="card bellcard"><div class="bigbell">🔔</div><h2>The Dinner bell rang!</h2>
+      <p>${who}</p>
+      <p><b>It rang at the end of a round, so Shift ${G.lastBell.shift} is over.</b> Cleanup is done: income collected, wages paid. Shift ${G.shift} starts now.</p>`
+    : `<div class="card bellcard"><div class="bigbell">🔔</div><h2>The Dinner bell rings!</h2>
+      <p>${who}</p>
+      <p><b>Shift ${G.shift} ends when this round finishes.</b>${slow}</p>
+      <p class="muted">Still to play this round: ${left.length ? left.map(esc).join(', ') : 'nobody'}. Plate and serve what you can; unfinished components age again at Cleanup, then wages are paid.</p>`;
+    h += `
+      <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn pri" data-act="bellok">Got it ▸</button></div></div>`;
   } else if (ui.modal === 'over') {
     const res = G.result, win = res.rows[0].p;
     h = `<div class="card wide"><h2>${win.id === 0 ? '🏆 You win!' : '🍽️ ' + esc(win.name) + ' wins'}</h2>
@@ -1341,10 +1383,11 @@ function runAI(p) {
   ui.aiRunning = true;
   const step = () => {
     if (G.over || G.phase !== 'turn' || CO.cur(G) !== p) { ui.aiRunning = false; flow(); return; }
+    if (ui.modal === 'bell') { setTimeout(step, 300); return; } // pause the AI until the bell popup is dismissed
     const r = CO.aiStep(G, p);
     render();
     if (r) setTimeout(step, 420);
-    else setTimeout(() => { if (G.over) { ui.aiRunning = false; flow(); return; } CO.endTurn(G); ui.aiRunning = false; flow(); }, 380);
+    else { const fin = () => { if (ui.modal === 'bell') { setTimeout(fin, 300); return; } if (G.over) { ui.aiRunning = false; flow(); return; } CO.endTurn(G); ui.aiRunning = false; flow(); }; setTimeout(fin, 380); }
   };
   setTimeout(step, 450);
 }
@@ -1352,7 +1395,7 @@ function startGame() {
   const players = [{ name: ui.setup.name || 'Chef', ai: false }];
   for (let i = 0; i < ui.setup.ai; i++) players.push({ name: AINAMES[i], ai: true });
   G = CO.newGame({ players, first: Math.floor(Math.random() * players.length) });
-  ui.modal = null; ui.viewedOver = false; ui.lastSpoiled = 0; ui.aiRunning = false;
+  ui.modal = null; ui.viewedOver = false; ui.lastSpoiled = 0; ui.aiRunning = false; ui.bellShift = 0; ui.bellPrev = null;
   flow();
 }
 
@@ -1367,6 +1410,7 @@ document.addEventListener('click', e => {
     case 'setai': ui.setup.ai = +t.dataset.n; ui.setup.name = ($('#nm') || {}).value || ui.setup.name; renderModal(); return;
     case 'start': ui.setup.name = ($('#nm') || {}).value || 'Chef'; startGame(); return;
     case 'rules': ui.prev = ui.modal === 'rules' ? ui.prev : ui.modal; ui.modal = 'rules'; renderModal(); return;
+    case 'bellok': ui.modal = ui.bellPrev || null; ui.bellPrev = null; renderModal(); flow(); return;
     case 'close': ui.modal = (ui.modal === 'rules' && ui.prev) ? ui.prev : null; ui.prev = null; renderModal(); return;
     case 'newgame': G = null; ui.modal = 'setup'; $('#app').innerHTML = ''; renderModal(); return;
   }
