@@ -85,7 +85,7 @@ function comboStatus(G, p, baseId) {
   }
   if (p.evolved[baseId]) return { state: 'off', text: 'No combo on your upgraded version' };
   if (c.t === 'one') {
-    const gain = [c.money ? '$' + c.money : '', c.vp ? '+' + c.vp + ' VP' : ''].filter(Boolean).join(' ') || 'its effect';
+    const gain = [c.money ? '$' + c.money : '', c.vp ? '+' + c.vp + ' VP' : '', c.free ? `${c.free.n} free ${c.free.ing}` : ''].filter(Boolean).join(' + ') || 'its effect';
     if (p.once[baseId]) return Object.assign({ state: 'done', text: `Claimed (${gain})` }, miss);
     if (!c.cond) return Object.assign({ state: 'ready', text: `${gain} on your next serve` }, miss);
     const min = c.min || 1;
@@ -131,7 +131,7 @@ function newGame(opts) {
     total: 4, pendingHire: 0, pendingCooks: 0, pendingMarkets: 0, workers: { cooks: CFG.START_COOKS, markets: CFG.START_MARKETERS },
     st: { prep: 1, heat: 1, pass: 1, oven: 0, cold: 0 }, fridge: false, freezer: false,
     dishes: [], ready: [], pq: [], served: {}, servedList: [], once: {}, evolved: {}, spoiled: 0, delivered: 0, unpaid: 0, income: 0,
-    actionsLeft: 0, used: {}, claimed: false, extraClaims: 0, extraNext: 0, slotNext: 0, slotBonus: 0, shiftDeliveries: 0, claims: [], sigDone: null,
+    actionsLeft: 0, used: {}, claimed: false, extraClaims: 0, tokens: [], extraNext: 0, slotNext: 0, slotBonus: 0, shiftDeliveries: 0, claims: [], sigDone: null,
   }));
   G.first = opts.first || 0;
   G.sigs = shuffle(G, SIGS.slice()).slice(0, G.players.length + 1).map(s => Object.assign({}, s, { claimedBy: null }));
@@ -257,6 +257,8 @@ function newDish(G, p, base) {
   const f = formOf(p, base);
   return { uid: G.uid++, rid: f.id, base: f.base, name: f.name, tier: f.tier, tags: f.tags, sig: false, steps: f.chain.map(code => ({ code, comp: null })) };
 }
+// A free-ingredient token pays for a matching '+Ingredient' step; 'next Dinner' tokens only on a Dinner 🔔 dish.
+function tokenFor(p, dish, ing) { return p.tokens.findIndex(t => t.ing === ing && (!t.dinner || (!dish.sig && R[dish.base] && R[dish.base].bell))); }
 function checkCook(G, p, dish, isNew) {
   const no = reason => ({ ok: false, reason });
   if (G.phase !== 'turn' || cur(G) !== p) return no('Not your turn');
@@ -271,6 +273,8 @@ function checkCook(G, p, dish, isNew) {
   if (idx > 0 && dish.steps[idx - 1].comp.bake) return no('Still baking — ready next turn');
   if (idx === dish.steps.length - 1 && dish.steps.some(s => s.comp && s.comp.store === 'freezer')) return no('Thaw frozen components first');
   if (code[0] === '+') {
+    const ti = tokenFor(p, dish, code.slice(1));
+    if (ti >= 0) return { ok: true, idx, code, cost: 0, st: null, token: ti };
     const cost = G.fx.farmers ? 0 : 1;
     if (p.money < cost) return no('Need $1 for the ingredient');
     return { ok: true, idx, code, cost, st: null };
@@ -286,6 +290,7 @@ function cook(G, p, dish) {
   const c = checkCook(G, p, dish, isNew);
   if (!c.ok) return c;
   p.actionsLeft--; if (c.st) p.used[c.st] = (p.used[c.st] || 0) + 1;
+  if (c.token != null) { const t = p.tokens.splice(c.token, 1)[0]; log(G, `🎟️ ${p.name} uses a free ${t.ing} on ${dish.name}.`, 'good', p.id); }
   p.money -= c.cost; dish.workedTurn = G.turnNo;
   const sh = shelfFor(dish, c.code);
   dish.steps[c.idx].comp = { fresh: sh, max: sh, store: null, bake: c.code === 'O', tick: 0 };
@@ -392,7 +397,11 @@ function serve(G, p, dishUid, src, idx) {
   const c = rec.combo;
   if (c && !form.evolved) {
     if (c.t === 'evo' && (before[c.trig] || 0) > 0 && !p.evolved[rec.id]) { p.evolved[rec.id] = c.to; notes.push(`Menu upgraded → ${R[c.to].name}!`); }
-    if (c.t === 'one' && !p.once[rec.id] && (!c.cond || (before[c.cond] || 0) >= (c.min || 1))) { p.once[rec.id] = true; p.money += c.money; p.comboVP += c.vp; notes.push(`Combo: ${c.money ? '+$' + c.money : '+' + c.vp + ' VP'}`); }
+    if (c.t === 'one' && !p.once[rec.id] && (!c.cond || (before[c.cond] || 0) >= (c.min || 1))) {
+      p.once[rec.id] = true; p.money += c.money; p.comboVP += c.vp;
+      if (c.money || c.vp) notes.push(`Combo: ${c.money ? '+$' + c.money : '+' + c.vp + ' VP'}`);
+      if (c.free) { for (let i = 0; i < c.free.n; i++) p.tokens.push({ ing: c.free.ing, dinner: c.free.dinner }); notes.push(`+${c.free.n} free ${c.free.ing}${c.free.dinner ? ' for your next Dinner' : ''}`); }
+    }
     if (c.t === 'scale') { const b = Math.min(c.max, Math.floor((p.served[c.tag] || 0) / c.per)); if (b > 0) { if (c.unit === 'money') { p.money += b; notes.push(`Combo: +$${b}`); } else { p.comboVP += b; notes.push(`Combo: +${b} VP`); } } }
     if (c.t === 'tempo') {
       if (c.fx === 'extra') { p.extraNext++; notes.push('Tempo: +1 action next turn'); }
@@ -559,6 +568,6 @@ function aiStep(G, p) {
 }
 
 root.CO = { CFG, R, BASE, SIGS, EVENTS, CODE, SNAME, SICON, ING, newGame, cur, beginTurn, endTurn, checkCook, cook, newDish, abandonDish, storeComp, thaw,
-  buildInfo, build, reserve, serve, canServe, sigStatus, startSig, score, aiStep, comboText, comboStatus, stepLabel, depth, wip, stored, formOf, needLevel, canCookChain, cap, shelfFor, endGame, bellLocked };
+  buildInfo, build, reserve, serve, canServe, sigStatus, startSig, score, aiStep, comboText, comboStatus, stepLabel, depth, wip, stored, formOf, needLevel, canCookChain, cap, shelfFor, endGame, bellLocked, tokenFor };
 if (typeof module !== 'undefined') module.exports = root.CO;
 })(typeof window !== 'undefined' ? window : globalThis);

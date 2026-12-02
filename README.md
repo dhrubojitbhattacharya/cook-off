@@ -95,6 +95,7 @@ The recipe catalogue lives in **`data/cards.csv`**, one row per unique card. It'
   - `gain $N if you've served a <Tag> dish`
   - `gain $N if you've served 3+ <Tag> dishes`
   - `if you've served a <Tag> dish, gain $N`
+  - `gain N free <Ingredient> next Dinner` (optionally with `$N`): grants 🎟️ free-ingredient tokens. A token pays for a matching extra-ingredient step (`+Dairy`, `+Meat`…) instead of $1. "next Dinner" tokens only work on a Dinner 🔔 dish; tokens from text without "next Dinner" work on any dish.
   - `gain $N and …`: the money part runs; the rest is flagged.
 - **Scaling:** `+1 VP per N <Tag> dishes served (max +M)` or `+$1 per <Tag> dish served (max +$M)`. The dish being served counts.
 - **Tempo:**
@@ -102,9 +103,8 @@ The recipe catalogue lives in **`data/cards.csv`**, one row per unique card. It'
   - `gain a temporary 4th queue slot next Shift`
   - `claim 2 Orders this turn` (a second reservation this turn)
 
-Run `node scripts/cards.js --report` to see which cards are partial or not yet supported. Currently 78 combos run fully, 7 partially and 15 not at all. The missing mechanics are:
+Run `node scripts/cards.js --report` to see which cards are partial or not yet supported. Currently 87 combos run fully, 3 partially and 10 not at all. The missing mechanics are:
 
-- free ingredients next Dinner
 - refreshing a public order or the whole board
 - drawing or peeking at and reordering the deck
 - taking a recipe from the discard pile

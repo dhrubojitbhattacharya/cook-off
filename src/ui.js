@@ -77,7 +77,7 @@ function dishHTML(d) {
     if (i === nextIdx) {
       const chk = CO.checkCook(G, me, d, false);
       const why = !myTurn ? 'Not your turn' : (chk.ok ? '' : chk.reason);
-      return `<div class="step next"><span>${ic}</span><span class="lbl">${esc(lbl)}</span><button class="btn sm ${why ? 'dis' : 'pri'}" data-act="cook" data-d="${d.uid}" data-why="${esc(why)}" data-tip="Spend 1 Cook action on the ${esc(lbl)} step${chk.cost ? ' (the extra ingredient costs $' + chk.cost + ')' : ''}.">Cook${chk.cost ? ' $' + chk.cost : ''}</button></div>`;
+      return `<div class="step next"><span>${ic}</span><span class="lbl">${esc(lbl)}</span><button class="btn sm ${why ? 'dis' : 'pri'}" data-act="cook" data-d="${d.uid}" data-why="${esc(why)}" data-tip="Spend 1 Cook action on the ${esc(lbl)} step${chk.token != null ? ' (paid with your free ' + esc(me.tokens[chk.token].ing) + ' token)' : chk.cost ? ' (the extra ingredient costs $' + chk.cost + ')' : ''}.">Cook${chk.token != null ? ' 🎟️' : chk.cost ? ' $' + chk.cost : ''}</button></div>`;
     }
     return `<div class="step"><span>${ic}</span><span class="lbl">${esc(lbl)}</span></div>`;
   }).join('');
@@ -162,6 +162,13 @@ function servedPanel(p) {
     ${upg ? `<div class="upg">🔧 Menu upgrades: ${upg}</div>` : ''}</section>`;
 }
 
+function tokenPill(p) {
+  if (!p.tokens.length) return '';
+  const groups = {}; p.tokens.forEach(t => { const k = t.ing + (t.dinner ? ' (Dinner)' : ''); groups[k] = (groups[k] || 0) + 1; });
+  const txt = Object.entries(groups).map(([k, n]) => `${n} ${k}`).join(', ');
+  return `<span class="pill" data-tip="Free-ingredient tokens: each pays for a matching extra-ingredient step (e.g. +Dairy). '(Dinner)' tokens only work on a Dinner 🔔 dish.">🎟️ ${esc(txt)}</span>`;
+}
+
 // ───────── main render
 function render() {
   if (!G) return;
@@ -182,7 +189,7 @@ function render() {
     <section class="panel steel"><h2>Your kitchen <span class="r">${esc(me.name)}</span></h2>
       <div class="kbar"><span class="money">💵 $${me.money}</span><span class="pill">⭐ ${sc.total} pts</span>
         <span class="pill" title="Cook actions left this turn">Cooks ${pips(me.workers.cooks, myTurn ? Math.min(me.actionsLeft, me.workers.cooks) : 0, myTurn ? Math.max(0, me.workers.cooks - me.actionsLeft) : 0)}${myTurn && me.actionsLeft > me.workers.cooks ? ' +' + (me.actionsLeft - me.workers.cooks) : ''}</span>
-        <span class="pill">🧑‍💼 ${me.workers.markets} Marketer${me.workers.markets === 1 ? '' : 's'}</span><span class="pill">👥 ${me.total}${me.pendingHire ? ' (+' + me.pendingHire + ' next Shift)' : ''}</span><span class="pill" data-tip="Income: +$${CFG.INCOME_PER_SERVE} per Shift for every dish you've served, paid at Cleanup before wages.">📈 +$${me.income}/Shift</span></div>
+        <span class="pill">🧑‍💼 ${me.workers.markets} Marketer${me.workers.markets === 1 ? '' : 's'}</span><span class="pill">👥 ${me.total}${me.pendingHire ? ' (+' + me.pendingHire + ' next Shift)' : ''}</span><span class="pill" data-tip="Income: +$${CFG.INCOME_PER_SERVE} per Shift for every dish you've served, paid at Cleanup before wages.">📈 +$${me.income}/Shift</span>${tokenPill(me)}</div>
       <div class="scoreline">Orders ${sc.orders} · Combos ${sc.combos} · Events ${sc.events} · Money÷3 ${sc.money} · Waste ${sc.spoiled + sc.unsold + sc.wip + sc.unpaid}</div>
       <div class="stations">${['prep', 'heat', 'pass', 'oven', 'cold'].map(stationTile).join('')}
         ${extraTile('fridge', '🧊', 'Fridge', me.fridge ? `${CO.stored(me, 'fridge')}/${CFG.FRIDGE_SLOTS} slots · ages ½ speed` : 'not built', me.fridge)}
@@ -269,7 +276,7 @@ function renderModal() {
       <li><b>Starting a dish:</b> you may only start a dish that matches one of your reserved orders or an order in the shared queue.</li>
       <li><b>Marketers</b> reserve one order per turn into your safe queue and let you serve walk-in orders from the shared queue.</li>
       <li><b>Serve</b> a plated dish to a matching order for money + VP. Combos fire off your Served Log.</li>
-      <li><b>Ingredients</b> are free, except extra "＋Dairy / ＋Meat…" steps which cost $1.</li></ul>
+      <li><b>Ingredients</b> are free, except extra "＋Dairy / ＋Meat…" steps which cost $1. Some combos give 🎟️ free-ingredient tokens that pay for a matching extra step; "next Dinner" tokens only work on a Dinner 🔔 dish.</li></ul>
       <h3>Shifts &amp; the bell</h3><ul><li>Serving a <b>Dinner 🔔</b> rings the bell. The Shift ends when the current round finishes. If a Dinner reaches the end of the queue it auto-rings.</li>
       <li><b>Cleanup:</b> extra spoilage, collect income (+$${CFG.INCOME_PER_SERVE} per Shift for every dish you've served so far), pay wages, queue refresh, new hires join, first player rotates.</li>
       <li>The bell can't ring in the game's first round, so everyone gets a first turn.</li></ul>
