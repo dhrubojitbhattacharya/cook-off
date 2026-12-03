@@ -24,6 +24,16 @@ function comboChip(base) {
   const miss = st.missing ? `<span class="cst miss" data-tip="This part of the printed combo isn't in this web build yet: ${esc(st.missing)}">⚠ Not in this build yet${st.state === 'off' ? '' : ': ' + esc(st.missing)}</span>` : '';
   return st.state === 'off' && st.missing ? miss : `<span class="cst ${st.state}" data-tip="${esc(CST_TIP[st.state])}">${CST_ICON[st.state]} ${esc(st.text)}</span>${miss}`;
 }
+// Card illustration from window.CO_ART (inlined by the build); '' if a card has none
+function art(id, cls) {
+  const A = window.CO_ART || {}, r = R[id], src = A[id] || (r && A[r.base]);
+  return src ? `<img class="art ${cls || ''}" src="${src}" alt="" draggable="false">` : '';
+}
+function miniCard(id, extra, cls) {
+  const r = R[id];
+  return `<div class="mi t${r.tier} ${cls || ''}"><div class="row" style="justify-content:space-between;flex-wrap:nowrap">${art(id, 'mi-art')}<span class="nm" style="flex:1">${esc(r.name)}</span><span>T${r.tier}${r.bell ? ' 🔔' : ''}</span></div>
+    <div class="tags">${r.tags.map(tag).join('')}</div><div><b>$${r.money} · ⭐${r.vp}</b></div>${extra || ''}</div>`;
+}
 function orderCard(card, i, src) {
   const r = R[card.id], me = H(), mine = CO.formOf(me, card.id);
   const dish = me.ready.find(d => d.base === card.id);
@@ -42,6 +52,7 @@ function orderCard(card, i, src) {
   return `<div class="ord t${r.tier} ${r.bell ? 'bell' : ''} ${old ? 'old' : ''}" data-card="${card.id}">
     ${old ? '<span class="leaving">leaving</span>' : ''}
     <div class="meta"><span>TIER ${r.tier}</span><span>${r.bell ? '🔔 DINNER' : ''}</span></div>
+    ${art(card.id, 'ord-art')}
     <div class="nm">${esc(r.name)}</div>
     <div class="tags">${r.tags.map(tag).join('')}</div>
     ${chain(r.chain)}
@@ -82,7 +93,7 @@ function dishHTML(d) {
     return `<div class="step"><span>${ic}</span><span class="lbl">${esc(lbl)}</span></div>`;
   }).join('');
   const worked = myTurn && d.workedTurn === G.turnNo;
-  return `<div class="dish ${d.sig ? 'sig' : ''} ${worked ? 'worked' : ''}" data-card="${d.sig ? d.sigId : d.rid}">${worked ? '<span class="workedtag" data-tip="One cook per dish per turn: this dish can be worked again next turn.">✓ worked this turn</span>' : ''}<div class="hd"><div><div class="nm">${esc(d.name)}</div><div class="tags">${d.tags.map(tag).join('')}</div></div>${ordNote}</div>
+  return `<div class="dish ${d.sig ? 'sig' : ''} ${worked ? 'worked' : ''}" data-card="${d.sig ? d.sigId : d.rid}">${worked ? '<span class="workedtag" data-tip="One cook per dish per turn: this dish can be worked again next turn.">✓ worked this turn</span>' : ''}<div class="hd">${d.sig ? '' : art(d.rid, 'dish-art')}<div style="flex:1"><div class="nm">${esc(d.name)}</div><div class="tags">${d.tags.map(tag).join('')}</div></div>${ordNote}</div>
     <div class="steps">${steps}</div>
     <div style="text-align:right;margin-top:5px"><button class="mini" data-act="scrap" data-d="${d.uid}" data-tip="Throw this dish away. Each cooked component counts as waste (−1 VP). Tap twice to confirm.">scrap dish</button></div></div>`;
 }
@@ -148,6 +159,7 @@ function servedParts(p) {
   const upg = Object.entries(p.evolved).map(([b, e]) => `${esc(R[b].name)} → <b>${esc(R[e].name)}</b>`).join(', ');
   const cards = ordered.map(({ s, n, money, vp }) => `<div class="plate t${s.tier} ${s.sig ? 'sig' : ''} ${n > 1 ? 'stk' : ''} ${n > 2 ? 'stk3' : ''}" data-card="${s.rid}">
       ${n > 1 ? `<span class="cnt">×${n}</span>` : ''}
+      ${s.sig ? '' : art(s.rid, 'plate-art')}
       <div class="meta">${s.sig ? '⭐ SIGNATURE' : 'TIER ' + s.tier}</div>
       <div class="nm">${esc(s.name)}</div>
       <div class="tags">${s.tags.map(tag).join('')}</div>
@@ -207,6 +219,7 @@ function render() {
   ${bellBanner()}
   ${evs ? `<div class="events">${evs}</div>` : ''}
   <section class="panel"><h2>Order queue <span class="r">Newest ← → oldest (leaves soon)</span></h2>
+    <div class="deckbar"><span class="pill" data-tip="Order deck: one pile per tier. New orders are drawn from these.">🂠 Deck · T1 ${G.piles[1].length} · T2 ${G.piles[2].length} · T3 ${G.piles[3].length}</span><button class="pill" data-act="discardview" data-tip="Orders that left the board unserved: aged off, refreshed away or swapped out.">🗑️ Discard ${G.discard.length}</button></div>
     <div class="rail">${G.queue.map((c, i) => orderCard(c, i, 'queue')).join('')}</div>
   </section>
   <div class="grid"><div class="col">
@@ -279,7 +292,7 @@ function renderModal() {
       if (it.busy) parts.push(`<span class="src busy" data-tip="You already have this dish cooking or plated.">🍳 ${it.busy} already on the go</span>`);
       return `<div class="srcs">${parts.join('')}</div>`;
     };
-    const card = it => { const { f, base, chk } = it; return `<div class="mi ${it.src}" data-card="${f.id}"><div class="row" style="justify-content:space-between"><span class="nm">${esc(f.name)}</span><span>T${f.tier}${R[base].bell ? ' 🔔' : ''}</span></div>
+    const card = it => { const { f, base, chk } = it; return `<div class="mi ${it.src}" data-card="${f.id}"><div class="row" style="justify-content:space-between;flex-wrap:nowrap">${art(f.id, 'mi-art')}<span class="nm" style="flex:1">${esc(f.name)}</span><span>T${f.tier}${R[base].bell ? ' 🔔' : ''}</span></div>
         ${srcBadge(it)}
         <div class="tags">${f.tags.map(tag).join('')}</div>${chain(f.chain)}<div><b>$${f.money} · ⭐${f.vp}</b></div>
         <div class="muted" style="font-size:10px">${esc(CO.comboText(R[base].combo, R[base]))}</div>${comboChip(base)}
@@ -303,6 +316,7 @@ function renderModal() {
       <li><b>Marketers</b> reserve one order per turn into your safe queue and let you serve walk-in orders from the shared queue.</li>
       <li><b>Serve</b> a plated dish to a matching order for money + VP. Combos fire off your Served Log.</li>
       <li><b>Ingredients</b> are free, except extra "＋Dairy / ＋Meat…" steps which cost $1. Some combos give 🎟️ free-step tokens ("free Dairy next Dinner"…): a token does the next step of any dish you choose instead of a Cook action.</li></ul>
+      <h3>Deck &amp; discard</h3><ul><li>New orders come from three tier piles (🂠). Orders that leave the board unserved go to the discard pile (🗑️). Some combos let you <b>peek</b> at and reorder a pile's top cards, <b>draw</b> a card and swap it onto the board, or <b>take</b> a recipe back from the discard into your reserved orders. Resolve them right after serving; unused ones are lost at the end of your turn.</li></ul>
       <h3>Shifts &amp; the bell</h3><ul><li>Serving a <b>Dinner 🔔</b> rings the bell. The Shift ends when the current round finishes. If a Dinner reaches the end of the queue it auto-rings.</li>
       <li><b>Cleanup:</b> extra spoilage, collect income (+$${CFG.INCOME_PER_SERVE} per Shift for every dish you've served so far), pay wages, queue refresh, new hires join, first player rotates.</li>
       <li>The bell can't ring in the game's first round, so everyone gets a first turn.</li></ul>
@@ -322,11 +336,45 @@ function renderModal() {
       <p class="muted">Still to play this round: ${left.length ? left.map(esc).join(', ') : 'nobody'}. Plate and serve what you can; unfinished components age again at Cleanup, then wages are paid.</p>`;
     h += `
       <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn pri" data-act="bellok">Got it ▸</button></div></div>`;
+  } else if (ui.modal === 'deck') {
+    const e = me.pending[0];
+    if (!e) { ui.modal = null; M.innerHTML = ''; return; }
+    const skip = `<button class="btn" data-act="deckskip" data-tip="Don't use this effect (it is lost).">Skip</button>`;
+    const tierBtns = (act, cur) => [1, 2, 3].map(t => `<button class="${cur === t ? 'on' : ''}" data-act="${act}" data-t="${t}">Tier ${t} <small>(${G.piles[t].length})</small></button>`).join('');
+    if (e.kind === 'peek') {
+      const t = ui.peekTier || 2;
+      if (!ui.peekOrder || ui.peekOrderTier !== t) { ui.peekOrder = CO.deckTop(G, t, e.n); ui.peekOrderTier = t; }
+      h = `<div class="card wide"><h2>🔍 Peek at the top ${e.n} orders</h2>
+        <p class="muted" style="font-size:12px">Choose a pile, then put its top ${e.n} cards in the order you want. The first card is drawn next.</p>
+        <div class="seg">${tierBtns('peektier', t)}</div>
+        <div class="peeklist">${ui.peekOrder.map((id, i) => miniCard(id, `<div class="row"><span class="muted">${i === 0 ? 'top — drawn next' : '#' + (i + 1)}</span><span class="spacer"></span>
+          <button class="mini" data-act="peekmove" data-i="${i}" data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="Move up">▲</button><button class="mini" data-act="peekmove" data-i="${i}" data-d="1" ${i === ui.peekOrder.length - 1 ? 'disabled' : ''} aria-label="Move down">▼</button></div>`)).join('')}</div>
+        <div class="row" style="justify-content:flex-end;margin-top:12px">${skip}<button class="btn pri" data-act="peekdone">Done ✓</button></div></div>`;
+    } else if (e.kind === 'draw') {
+      if (!me.drawn) h = `<div class="card"><h2>🃏 Draw an order</h2><p class="muted" style="font-size:12px">Draw the top card of a pile. You can then swap it onto the board or discard it.</p>
+        <div class="seg">${tierBtns('drawtier', 0)}</div><div class="row" style="justify-content:flex-end;margin-top:12px">${skip}</div></div>`;
+      else h = `<div class="card wide"><h2>🃏 You drew ${esc(R[me.drawn.id].name)}</h2>
+        <div style="max-width:260px">${miniCard(me.drawn.id, '', 'hot')}</div>
+        <p class="muted" style="font-size:12px;margin-top:10px">Swap it onto the board (the order it replaces goes to the discard), or discard it.</p>
+        <div class="menu">${G.queue.map((c, i) => miniCard(c.id, `<button class="btn sm pri" data-act="placedrawn" data-i="${i}">Swap in here</button>`)).join('')}</div>
+        <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-act="placedrawn" data-i="">Discard it</button></div></div>`;
+    } else if (e.kind === 'discard') {
+      const list = G.discard.slice().reverse();
+      h = `<div class="card wide"><h2>♻️ Take a recipe from the discard</h2>
+        <p class="muted" style="font-size:12px">Pick any discarded order. It goes into your reserved orders${me.pq.length >= CO.depth(me) ? ' (even though they are full)' : ''}.</p>
+        ${list.length ? `<div class="menu">${list.map(c => miniCard(c.id, `<button class="btn sm pri" data-act="takediscard" data-u="${c.uid}">Take</button>`)).join('')}</div>` : '<p class="mgrp-empty">The discard pile is empty.</p>'}
+        <div class="row" style="justify-content:flex-end;margin-top:12px">${skip}</div></div>`;
+    }
+  } else if (ui.modal === 'discardview') {
+    const list = G.discard.slice().reverse();
+    h = `<div class="card wide"><div class="row" style="justify-content:space-between"><h2>🗑️ Discard pile (${list.length})</h2><button class="btn sm" data-act="close">Close</button></div>
+      <p class="muted" style="font-size:12px">Orders that left the board unserved, newest first. Some Tier-3 combos let you take one back.</p>
+      ${list.length ? `<div class="menu">${list.map(c => miniCard(c.id)).join('')}</div>` : '<p class="mgrp-empty">Nothing discarded yet.</p>'}</div>`;
   } else if (ui.modal === 'refresh') {
     if (!(me.refreshes > 0)) { ui.modal = null; M.innerHTML = ''; return; }
     h = `<div class="card wide"><h2>♻️ Refresh an order</h2>
       <p class="muted" style="font-size:12px">Pick one public order to discard; a new order of the same tier takes its place. Use it now or lose it at the end of your turn.</p>
-      <div class="menu">${G.queue.map((c, i) => { const r = R[c.id]; return `<div class="mi t${r.tier}"><div class="row" style="justify-content:space-between"><span class="nm">${esc(r.name)}</span><span>T${r.tier}${r.bell ? ' 🔔' : ''}</span></div>
+      <div class="menu">${G.queue.map((c, i) => { const r = R[c.id]; return `<div class="mi t${r.tier}"><div class="row" style="justify-content:space-between;flex-wrap:nowrap">${art(c.id, 'mi-art')}<span class="nm" style="flex:1">${esc(r.name)}</span><span>T${r.tier}${r.bell ? ' 🔔' : ''}</span></div>
         <div class="tags">${r.tags.map(tag).join('')}</div><div><b>$${r.money} · ⭐${r.vp}</b> <span class="muted">slot ${i + 1}${i >= CFG.QSIZE - 2 ? ' · leaving soon' : ''}</span></div>
         <button class="btn sm pri" data-act="refreshpick" data-i="${i}" data-tip="Discard ${esc(r.name)} and draw a new Tier-${r.tier} order in its place.">♻️ Replace</button></div>`; }).join('')}</div>
       <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-act="refreshskip" data-tip="Keep the board as it is (the refresh is lost).">Keep the board</button></div></div>`;
@@ -431,7 +479,7 @@ function previewHTML(id) {
   const c = base.combo;
   let evo = '';
   if (c && c.t === 'evo') { const e = R[c.to]; evo = `<div class="pv-sec">Evolves into</div><div class="pv-evo"><b>${esc(e.name)}</b> · $${e.money} · ⭐${e.vp}<br>${chain(e.chain)}</div>`; }
-  return `<div class="pv-band t${r.tier}"></div><div class="pv-body">
+  return `<div class="pv-band t${r.tier}"></div><div class="pv-body">${art(id, 'pv-art')}
     <div class="pv-meta">TIER ${r.tier}${base.bell ? ' · 🔔 DINNER' : ''}${r.evolved ? ' · EVOLVED' : ''}</div>
     <div class="pv-nm">${esc(r.name)}</div>
     <div class="tags">${r.tags.map(tag).join('')}</div>
@@ -508,6 +556,7 @@ function startGame() {
   flow();
 }
 
+function deckNext() { ui.modal = H().pending.length ? 'deck' : null; ui.peekOrder = null; flow(); }
 function twoTap(key, msg) { const now = Date.now(); if (ui.tt && ui.tt.k === key && now - ui.tt.t < 3500) { ui.tt = null; return true; } ui.tt = { k: key, t: now }; toast(msg); return false; }
 // ───────── events
 document.addEventListener('click', e => {
@@ -529,15 +578,23 @@ document.addEventListener('click', e => {
     case 'newdish': { const d = CO.newDish(G, me, t.dataset.b); const r = CO.cook(G, me, d); if (!r.ok) { err(r.reason); return; } ui.modal = null; flow(); return; }
     case 'newdishtoken': { const d = CO.newDish(G, me, t.dataset.b); const r = CO.cook(G, me, d, true); if (!r.ok) { err(r.reason); return; } ui.modal = null; flow(); return; }
     case 'cooktoken': { const d = me.dishes.find(x => x.uid == t.dataset.d); const r = CO.cook(G, me, d, true); if (!r.ok) err(r.reason); flow(); return; }
-    case 'refreshpick': { const e2 = CO.refreshOrder(G, me, +t.dataset.i); if (e2) { err(e2); return; } ui.modal = null; toast('Order refreshed'); flow(); return; }
-    case 'refreshskip': CO.skipRefresh(G, me); ui.modal = null; flow(); return;
+    case 'refreshpick': { const e2 = CO.refreshOrder(G, me, +t.dataset.i); if (e2) { err(e2); return; } ui.modal = me.pending.length ? 'deck' : null; toast('Order refreshed'); flow(); return; }
+    case 'refreshskip': CO.skipRefresh(G, me); ui.modal = me.pending.length ? 'deck' : null; flow(); return;
+    case 'peektier': ui.peekTier = +t.dataset.t; renderModal(); return;
+    case 'peekmove': { const i = +t.dataset.i, j = i + +t.dataset.d, o = ui.peekOrder; if (j >= 0 && j < o.length) [o[i], o[j]] = [o[j], o[i]]; renderModal(); return; }
+    case 'peekdone': { const e2 = CO.resolvePeek(G, me, ui.peekTier || 2, ui.peekOrder); if (e2) { err(e2); return; } ui.peekOrder = null; toast('Deck reordered'); deckNext(); return; }
+    case 'drawtier': err(CO.drawForPlace(G, me, +t.dataset.t)); renderModal(); flow(); return;
+    case 'placedrawn': { const e2 = CO.placeDrawn(G, me, t.dataset.i === '' ? null : +t.dataset.i); if (e2) { err(e2); return; } deckNext(); return; }
+    case 'takediscard': { const e2 = CO.takeFromDiscard(G, me, +t.dataset.u); if (e2) { err(e2); return; } toast('Added to your reserved orders'); deckNext(); return; }
+    case 'deckskip': CO.skipPending(G, me); ui.peekOrder = null; deckNext(); return;
+    case 'discardview': ui.modal = 'discardview'; renderModal(); return;
     case 'cook': { const d = me.dishes.find(x => x.uid == t.dataset.d); const r = CO.cook(G, me, d); if (!r.ok) err(r.reason); flow(); if (G.over) return; return; }
     case 'build': err(CO.build(G, me, t.dataset.t)); flow(); return;
     case 'store': { const d = me.dishes.find(x => x.uid == t.dataset.d); const w = t.dataset.w; err(CO.storeComp(G, me, d, +t.dataset.i, w === 'out' ? null : w)); flow(); return; }
     case 'thaw': { const d = me.dishes.find(x => x.uid == t.dataset.d); err(CO.thaw(G, me, d, +t.dataset.i)); flow(); return; }
     case 'scrap': { const d = me.dishes.find(x => x.uid == t.dataset.d); if (twoTap('scrap' + d.uid, `Tap again to scrap ${d.name} (its components count as waste)`)) CO.abandonDish(G, me, d); flow(); return; }
     case 'reserve': err(CO.reserve(G, me, +t.dataset.i)); flow(); return;
-    case 'serve': { const src = t.dataset.src, i = +t.dataset.i, card = src === 'pq' ? me.pq[i] : G.queue[i]; const d = me.ready.find(x => x.base === card.id); const r = CO.serve(G, me, d.uid, src, i); if (r.err) err(r.err); else toast(`+$${r.money}  +${r.vp} VP${r.notes.length ? ' · ' + r.notes[0] : ''}`); if (me.refreshes > 0) ui.modal = 'refresh'; flow(); return; }
+    case 'serve': { const src = t.dataset.src, i = +t.dataset.i, card = src === 'pq' ? me.pq[i] : G.queue[i]; const d = me.ready.find(x => x.base === card.id); const r = CO.serve(G, me, d.uid, src, i); if (r.err) err(r.err); else toast(`+$${r.money}  +${r.vp} VP${r.notes.length ? ' · ' + r.notes[0] : ''}`); if (me.refreshes > 0) ui.modal = 'refresh'; else if (me.pending.length) { ui.modal = 'deck'; ui.peekOrder = null; } flow(); return; }
     case 'sig': { const e2 = CO.startSig(G, me, t.dataset.id); if (e2) { err(e2); return; } toast('Signature started — cook its steps; keep components fresh!'); flow(); return; }
     case 'end': if (G.phase === 'turn' && CO.cur(G) === me) { if (me.actionsLeft > 0 && !twoTap('end', `${me.actionsLeft} Cook action${me.actionsLeft > 1 ? 's' : ''} left — tap End turn again to confirm`)) return; CO.endTurn(G); flow(); } return;
   }

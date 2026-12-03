@@ -31,6 +31,7 @@ The in-game **Rules** button has the same summary.
 ```
 data/
   cards.csv     Recipe card catalogue (source of truth).
+  art/          One illustration per recipe card (<card-id>.webp), embedded into index.html by the build.
 src/
   cards.js      GENERATED from data/cards.csv by scripts/cards.js (do not edit).
   engine.js     Rules engine + AI. Pure JS, no DOM; runs in the browser (window.CO) and in Node (require).
@@ -38,8 +39,9 @@ src/
   style.css     Flat kitchen theme.
 scripts/
   cards.js      CSV → src/cards.js converter (parses combo text). `--report` lists unsupported combos.
-  cards-from-pdf.py   Rebuilds data/cards.csv from the print-and-play card PDF.
-  build.js      Runs the card converter, then inlines src/* into index.html.
+  cards-from-pdf.py   Rebuilds data/cards.csv from the print-and-play card PDF (plain or illustrated).
+  art-from-pdf.py     Extracts the card illustrations from the illustrated PDF into data/art/.
+  build.js      Runs the card converter, then inlines src/* and data/art/* into index.html.
   sim.js        Headless AI-vs-AI simulator / smoke test.
 index.html      Built output (committed, served by GitHub Pages).
 .github/workflows/smoke.yml   CI: build freshness check + simulator runs.
@@ -97,6 +99,7 @@ The recipe catalogue lives in **`data/cards.csv`**, one row per unique card. It'
   - `if you've served a <Tag> dish, gain $N`
   - `gain N free <Ingredient> next Dinner` (optionally with `$N`): grants 🎟️ free-step tokens. A token does the next step of any dish the player chooses instead of a Cook action: no Cook, no station slot, no ingredient cost. The station must still meet the card's gate, and it counts as that dish's one cook this turn. (The ingredient named on the card is flavour.)
   - `gain $N and refresh one public Order`: after serving, the player picks a public order to replace with a new one of the same tier (lost if not used that turn).
+  - `draw (the) top (Recipe) card; may swap it into / add it to the public board`: pick a tier pile, draw its top card, then swap it onto the board (the replaced order is discarded) or discard it.
   - `gain $N and …`: the money part runs; the rest is flagged.
 - **Scaling:** `+1 VP per N <Tag> dishes served (max +M)` or `+$1 per <Tag> dish served (max +$M)`. The dish being served counts.
 - **Tempo:**
@@ -104,13 +107,14 @@ The recipe catalogue lives in **`data/cards.csv`**, one row per unique card. It'
   - `gain a temporary 4th queue slot next Shift`
   - `claim 2 Orders this turn` (a second reservation this turn)
   - `refresh the entire public board`: every public order is replaced at once
+  - `peek (the) top N deck cards and reorder`: pick a tier pile and reorder its top N cards (top = drawn next)
+  - `take any Recipe from the discard (pile) into your (personal) queue`: pick any discarded order into your reserved orders. The card names no limit, so this may exceed your reserve slots.
 
-Run `node scripts/cards.js --report` to see which cards are partial or not yet supported. Currently 90 combos run fully, 1 partially and 9 not at all. The missing mechanics are:
+**Deck and discard.** The order deck is three piles, one per tier; a pile that runs low is topped up from below with a fresh shuffle, so the top cards stay put. Orders that leave the board unserved (aged off, refreshed away, swapped out, or a drawn card you decline) go to the **discard pile**. The queue panel shows each pile's size and opens the discard pile. Deck effects are resolved right after the serve, and any not used by the end of the turn are lost.
 
-- drawing or peeking at and reordering the deck
-- taking a recipe from the discard pile
+Run `node scripts/cards.js --report` to see which cards are partial or not yet supported. All 100 combos currently run fully.
 
-**Importing from the print-and-play PDF.** `scripts/cards-from-pdf.py` rebuilds the CSV from the card PDF. It needs `pdftotext` from poppler-utils.
+**Importing from the print-and-play PDF.** `scripts/cards-from-pdf.py` rebuilds the CSV from the card PDF, plain or illustrated. It needs `pdftotext` from poppler-utils.
 
 ```bash
 pdftotext -raw COOK_OFF_Recipe_Cards_PnP.pdf cards.txt
@@ -119,6 +123,18 @@ pdftotext -raw COOK_OFF_Recipe_Cards_PnP.pdf cards.txt
 ```bash
 python3 scripts/cards-from-pdf.py cards.txt data/cards.csv
 ```
+
+**Card illustrations.** `scripts/art-from-pdf.py` cuts each card's round food illustration out of the illustrated PDF into `data/art/<card-id>.webp`: 160 px, transparent corners, about 3 KB each. It finds the circles by their beige ring and matches the Nth circle to the Nth row of `data/cards.csv`, refusing to write anything if the counts differ. It needs `pdftoppm` (poppler-utils), Pillow with WebP, and numpy.
+
+```bash
+pdftoppm -r 300 -png COOK_OFF_Recipe_Cards_Illustrated.pdf pages/pg
+```
+
+```bash
+python3 scripts/art-from-pdf.py pages data/cards.csv data/art
+```
+
+`npm run build` embeds every file in `data/art/` as a data URI, so `index.html` stays a single offline file (about 0.5 MB with all 100 pictures). A card with no picture simply shows none; upgraded dishes use their base card's picture.
 
 ### Signatures and events
 

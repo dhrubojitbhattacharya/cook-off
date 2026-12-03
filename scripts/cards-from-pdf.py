@@ -11,10 +11,12 @@ while i < n:
     if i + 2 < n and re.fullmatch(r'T[123]', lines[i + 2].strip()) and re.fullmatch(r"[A-Z, ]+", lines[i + 1].strip()):
         name, tags, tier = lines[i].strip(), [t.strip() for t in lines[i + 1].split(',')], int(lines[i + 2].strip()[1])
         j, bell = i + 3, False
-        while not lines[j].startswith(CHAIN_HDR):
+        # the plain PnP sheet has a "RECIPE — COOK THE CHAIN" header; the illustrated one goes straight to the chain
+        STEP_LINE = r'(Prep|Heat|Pass|Oven|Cold|\+\w+)( → (Prep|Heat|Pass|Oven|Cold|\+\w+))*'
+        while not lines[j].startswith(CHAIN_HDR) and not re.fullmatch(STEP_LINE, lines[j].strip()):
             if '🔔' in lines[j]: bell = True
             j += 1
-        j += 1
+        if lines[j].startswith(CHAIN_HDR): j += 1
         chain = []
         while not re.match(r'^\$\d+ \d+$', lines[j].strip()):
             chain += [s.strip() for s in lines[j].split('→') if s.strip()]
@@ -33,7 +35,7 @@ while i < n:
             text.append(lines[j].strip()); j += 1
         copies = int(lines[j].strip()[1:])
         cards.append(dict(name=name, tier=tier, tags='|'.join(tags), chain='|'.join(chain), money=money, vp=vp,
-                          gate=gate, bell=int(bell), combo_type=ctype, combo_text=' '.join(text), copies=copies))
+                          gate=gate, bell=int(bell), combo_type=ctype, combo_text=re.sub(r'(\w)- (\w)', r'\1-\2', ' '.join(text)), copies=copies))
         i = j + 1
     else:
         i += 1
