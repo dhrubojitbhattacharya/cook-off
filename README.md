@@ -35,7 +35,9 @@ data/
 src/
   cards.js      GENERATED from data/cards.csv by scripts/cards.js (do not edit).
   engine.js     Rules engine + AI. Pure JS, no DOM; runs in the browser (window.CO) and in Node (require).
-  ui.js         Vanilla-JS interface. Renders from engine state and calls engine functions.
+  actions.js    Every player move as a plain, serialisable action (applyAction) + a state checksum. DOM-free.
+  net.js        Online PvP transport over PeerJS (browser only).
+  ui.js         Vanilla-JS interface. Renders from engine state; every move goes through actions.js.
   style.css     Flat kitchen theme.
 scripts/
   cards.js      CSV → src/cards.js converter (parses combo text). `--report` lists unsupported combos.
@@ -43,9 +45,27 @@ scripts/
   art-from-pdf.py     Extracts the card illustrations from the illustrated PDF into data/art/.
   build.js      Runs the card converter, then inlines src/* and data/art/* into index.html.
   sim.js        Headless AI-vs-AI simulator / smoke test.
+  pvp-test.js   PvP lockstep test: random moves applied to two games must keep them identical.
+vendor/
+  peerjs.min.js PeerJS 1.5.4 (MIT, see PEERJS-LICENSE), inlined into index.html for online play.
 index.html      Built output (committed, served by GitHub Pages).
 .github/workflows/smoke.yml   CI: build freshness check + simulator runs.
 ```
+
+## Online PvP
+
+Choose **Online PvP** on the start screen to play a friend on another device.
+
+- **Host** gets a random 4-digit code to share. **Join** with that code. The host is player 1, the guest player 2, and the first player is random.
+- Both browsers run the same rules engine from the same random seed and exchange only moves. The host sequences them: it applies its own moves at once, applies the guest's in arrival order, and broadcasts each one with a state checksum. A banner warns if the two games ever differ.
+- If the guest's connection drops, they rejoin with the same code; the host sends the move log and the guest replays it. The game lives in the host's browser, so if the host closes or reloads the page, the game is lost.
+- After the game the host can start a **Rematch**.
+
+Players are paired through PeerJS's free public server (`0.peerjs.com`), and the game data then flows directly between the two browsers (WebRTC). Very strict networks (some offices or schools) can block WebRTC. Single-player mode makes no network connections at all.
+
+To use your own pairing server (for example the [`peer`](https://www.npmjs.com/package/peer) package), add `?peerhost=HOST&peerport=PORT&peerpath=/PATH` to the page URL, plus `&peersecure=0` for plain http.
+
+`node scripts/pvp-test.js [games]` checks the lockstep without a network: two copies of a game take thousands of random legal moves of every kind, and their checksums must match after every move and after a full replay. It runs in `npm run smoke` and CI.
 
 ## Building
 

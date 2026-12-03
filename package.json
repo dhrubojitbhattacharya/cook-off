@@ -6,7 +6,10 @@
   "scripts": {
     "build": "node scripts/build.js",
     "sim": "node scripts/sim.js",
-    "smoke": "node scripts/sim.js 100 2 && node scripts/sim.js 100 3 && node scripts/sim.js 100 4"
+    "smoke": "node scripts/sim.js 100 2 && node scripts/sim.js 100 3 && node scripts/sim.js 100 4 && node scripts/pvp-test.js 40",
+    "pvp-test": "node scripts/pvp-test.js"
   },
-  "engines": { "node": ">=18" }
+  "engines": {
+    "node": ">=18"
+  }
 }

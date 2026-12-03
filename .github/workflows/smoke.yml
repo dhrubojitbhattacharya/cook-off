@@ -24,3 +24,5 @@ jobs:
         run: node scripts/sim.js 100 3
       - name: Simulate 4 AIs
         run: node scripts/sim.js 100 4
+      - name: PvP lockstep (both browsers stay identical)
+        run: node scripts/pvp-test.js 60

@@ -4,9 +4,10 @@
 const CO = window.CO, R = CO.R, CFG = CO.CFG;
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-let G = null, ui = { modal: null, aiRunning: false, toastT: null, lastSpoiled: 0, setup: { ai: 1, name: 'Chef' } };
+let G = null, ui = { modal: null, aiRunning: false, toastT: null, lastSpoiled: 0, setup: { ai: 1, name: 'Chef', mode: 'ai', code: '' }, me: 0, net: null };
+const NET = window.COOKOFF_NET;
 const AINAMES = ['Chef Marco', 'Chef Priya', 'Chef Yuki'];
-const H = () => G.players[0];
+const H = () => G.players[ui.me];
 
 // ───────── small renderers
 const tag = t => `<span class="tag t-${t}">${CO.cap(t)}</span>`;
@@ -174,6 +175,57 @@ function servedPanel(p) {
     ${upg ? `<div class="upg">🔧 Menu upgrades: ${upg}</div>` : ''}</section>`;
 }
 
+// ───────── online PvP
+function netBanner() {
+  if (!ui.net) return '';
+  const n = ui.net, opp = G.players[1 - ui.me];
+  if (n.kind === 'disconnected') return `<div class="netbar bad" role="status">⚠️ ${esc(n.text)}${n.role === 'guest' ? ' <button class="btn sm" data-act="pvpreconnect">Reconnect</button>' : ''}</div>`;
+  if (n.kind === 'desync') return `<div class="netbar bad" role="status">⚠️ ${esc(n.text)}</div>`;
+  return `<div class="netbar" role="status">🌐 Online game <b>${esc(n.code || '')}</b> · you vs ${esc(opp ? opp.name : '…')}${n.pending ? ' · <span class="thinking">sending…</span>' : ''}</div>`;
+}
+// Every move goes through here. vs AI and host: apply now (host also sends it). Guest: ask the host, apply on its echo.
+const doneCbs = {};
+function doAction(a, onDone) {
+  if (ui.net && ui.net.role === 'guest') {
+    if (ui.net.kind !== 'connected') { toast('Not connected to the host'); return; }
+    const id = NET.request(a); doneCbs[id] = onDone || null; ui.net.pending = (ui.net.pending || 0) + 1; render(); return;
+  }
+  const r = CO.applyAction(G, ui.me, a);
+  if (!r.ok) { toast(r.err); return; }
+  if (ui.net) NET.commit(ui.me, a, CO.stateHash(G));
+  if (onDone) onDone(r);
+  flow();
+}
+const netHandlers = {
+  onStatus(kind, text) {
+    if (!ui.net) return;
+    if (kind === 'waiting') { ui.net.code = text; text = 'Waiting for your opponent to join…'; }
+    Object.assign(ui.net, { kind, text });
+    if (ui.net.kind === 'connected' && G) toast(text);
+    if (!G) { ui.modal = 'lobby'; renderModal(); } else render();
+  },
+  onStart(st) { // both sides build the same game from the same seed, then replay any moves already made
+    G = CO.newGame({ seed: st.seed, first: st.first, players: st.names.map(name => ({ name, ai: false })) });
+    ui.me = st.me; Object.assign(ui.net, { kind: 'connected', text: '', code: NET.code, pending: 0 });
+    for (const m of st.log) CO.applyAction(G, m.pid, m.a);
+    ui.modal = null; ui.viewedOver = false; ui.lastSpoiled = H().spoiled; ui.aiRunning = false; ui.bellShift = G.lastBell ? G.lastBell.shift : 0; ui.bellPrev = null;
+    flow();
+  },
+  onRequest(a, id) { // host: the guest's move
+    const r = CO.applyAction(G, 1 - ui.me, a);
+    if (!r.ok) { NET.reject(id, r.err); return; }
+    NET.commit(1 - ui.me, a, CO.stateHash(G), id); flow();
+  },
+  onAct(pid, a, hash, id) { // guest: a move confirmed by the host (the host's own, or ours echoed back)
+    const r = CO.applyAction(G, pid, a);
+    if (pid === ui.me && id != null) { ui.net.pending = Math.max(0, (ui.net.pending || 1) - 1); const cb = doneCbs[id]; delete doneCbs[id]; if (r.ok && cb) cb(r); }
+    if (!r.ok || CO.stateHash(G) !== hash) Object.assign(ui.net, { kind: 'desync', text: 'The two games have drifted apart. Reconnect to resync.' });
+    flow();
+  },
+  onReject(id, err) { delete doneCbs[id]; ui.net.pending = Math.max(0, (ui.net.pending || 1) - 1); toast(err); render(); },
+};
+function leaveNet() { if (ui.net) { NET.leave(); ui.net = null; } ui.me = 0; }
+
 // ───────── the Dinner bell
 function bellTurnsLeft() {
   // players still to act this round (the current player included if mid-turn); with Slow Night the Shift runs to round minRounds
@@ -216,6 +268,7 @@ function render() {
     <span class="pill">Shift ${G.shift}/${CFG.MAX_SHIFTS}</span><span class="pill">Round ${G.round}</span>
     <span class="pill ${G.bellRung ? 'bell' : ''}">${G.bellRung ? '🔔 LAST ROUND — Shift ends after this round' : CO.bellLocked(G) ? '🔕 Bell locked this round' : '🔔 Bell quiet'}</span>
     <span class="spacer"></span><button class="btn sm" data-act="rules">Rules</button><button class="btn sm" data-act="newgame">New game</button></div>
+  ${netBanner()}
   ${bellBanner()}
   ${evs ? `<div class="events">${evs}</div>` : ''}
   <section class="panel"><h2>Order queue <span class="r">Newest ← → oldest (leaves soon)</span></h2>
@@ -242,8 +295,8 @@ function render() {
   </div>
   <div class="col">
     <div class="panel"><h2>Signatures <span class="r">first claim ends the game</span></h2>${G.sigs.map(sigCard).join('')}</div>
-    <div class="panel"><h2>Opponents</h2>${G.players.slice(1).map(oppCard).join('')}</div>
-    <div class="panel"><h2>Kitchen log</h2><div class="log" id="log">${G.log.slice(-60).map(l => `<div class="${l.cls} ${l.pid === 0 ? 'me' : ''}">${esc(l.msg)}</div>`).join('')}</div></div>
+    <div class="panel"><h2>Opponents</h2>${G.players.filter(p => p.id !== ui.me).map(oppCard).join('')}</div>
+    <div class="panel"><h2>Kitchen log</h2><div class="log" id="log">${G.log.slice(-60).map(l => `<div class="${l.cls} ${l.pid === ui.me ? 'me' : ''}">${esc(l.msg)}</div>`).join('')}</div></div>
   </div></div></div>
   <div class="bar"><div class="info">${G.over ? 'Game over' : myTurn ? `Your turn — ${me.actionsLeft} Cook action${me.actionsLeft === 1 ? '' : 's'} left` : cp ? `<span class="thinking">👨‍🍳</span> ${esc(cp.name)} is cooking…` : ''}<small>${G.bellRung && !G.over ? '🔔 Last round of the Shift. ' : ''}${myTurn ? 'Cook, build, reserve, serve — then end your turn.' : 'Watch the log. You act when it\'s your turn.'}</small></div>
     <button class="btn pri ${myTurn ? '' : 'dis'}" data-act="end" data-why="Not your turn">End turn ▸</button></div>`;
@@ -264,9 +317,20 @@ function renderModal() {
   if (ui.modal === 'setup') {
     h = `<div class="card"><h2>👨‍🍳 COOK OFF</h2><p class="muted">The Chef's Game — a web edition of rulebook v0.6. Run your kitchen, read the rush, plate your Signature.</p>
       <h3>Your name</h3><input type="text" id="nm" value="${esc(ui.setup.name)}" maxlength="14">
-      <h3>AI opponents</h3><div class="seg" id="aiSeg">${[1, 2, 3].map(n => `<button data-act="setai" data-n="${n}" class="${ui.setup.ai === n ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <h3>Mode</h3><div class="seg"><button data-act="setmode" data-m="ai" class="${ui.setup.mode === 'ai' ? 'on' : ''}">vs AI</button><button data-act="setmode" data-m="pvp" class="${ui.setup.mode === 'pvp' ? 'on' : ''}">Online PvP</button></div>
+      ${ui.setup.mode === 'ai' ? `<h3>AI opponents</h3><div class="seg" id="aiSeg">${[1, 2, 3].map(n => `<button data-act="setai" data-n="${n}" class="${ui.setup.ai === n ? 'on' : ''}">${n}</button>`).join('')}</div>
       <p class="muted" style="font-size:12px;margin-top:6px">1 AI = quick duel · 3 AIs = full 4-chef table (the rulebook's 3–4 players).</p>
-      <div class="row" style="margin-top:14px"><button class="btn pri" data-act="start">Start cooking ▸</button><button class="btn" data-act="rules">How to play</button></div></div>`;
+      <div class="row" style="margin-top:14px"><button class="btn pri" data-act="start">Start cooking ▸</button><button class="btn" data-act="rules">How to play</button></div>`
+      : `<p class="muted" style="font-size:12px;margin-top:6px">Play a friend on another device. One of you hosts and gets a 4-digit code; the other enters it to join.</p>
+      <div class="pvpgrid"><div class="pvpbox"><h3>Host a game</h3><p class="muted" style="font-size:12px">You'll get a code to share.</p><button class="btn pri" data-act="pvphost">Host ▸</button></div>
+        <div class="pvpbox"><h3>Join a game</h3><input type="text" id="pvpcode" inputmode="numeric" maxlength="4" placeholder="4-digit code" value="${esc(ui.setup.code)}" aria-label="Game code"><button class="btn pri" data-act="pvpjoin" style="margin-top:8px">Join ▸</button></div></div>
+      <div class="row" style="margin-top:14px"><button class="btn" data-act="rules">How to play</button></div>`}</div>`;
+  } else if (ui.modal === 'lobby') {
+    const n = ui.net || {};
+    h = `<div class="card lobby"><h2>${n.role === 'host' ? '🍳 Hosting a game' : '🔌 Joining a game'}</h2>
+      ${n.role === 'host' && n.code ? `<p>Share this code with your opponent:</p><div class="bigcode" aria-label="Game code">${esc(n.code)}</div>` : ''}
+      <p class="${n.kind === 'error' ? 'why' : 'muted'}">${n.kind === 'error' ? '⚠️ ' : n.kind === 'waiting' || n.kind === 'connecting' ? '<span class="thinking">⏳</span> ' : ''}${esc(n.text || '')}</p>
+      <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-act="pvpcancel">${n.kind === 'error' ? 'Back' : 'Cancel'}</button></div></div>`;
   } else if (ui.modal === 'menu') {
     // Where could this dish go? Reserved orders first, then the shared queue, then everything else.
     const inProg = base => me.dishes.filter(d => d.base === base).length + me.ready.filter(d => d.base === base).length;
@@ -380,11 +444,11 @@ function renderModal() {
       <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-act="refreshskip" data-tip="Keep the board as it is (the refresh is lost).">Keep the board</button></div></div>`;
   } else if (ui.modal === 'over') {
     const res = G.result, win = res.rows[0].p;
-    h = `<div class="card wide"><h2>${win.id === 0 ? '🏆 You win!' : '🍽️ ' + esc(win.name) + ' wins'}</h2>
+    h = `<div class="card wide"><h2>${win.id === ui.me ? '🏆 You win!' : '🍽️ ' + esc(win.name) + ' wins'}</h2>
       <p>${res.reason === 'signature' ? `<b>${esc(G.players[res.by].name)}</b> plated a Signature and ended the game.` : `Shift ${CFG.MAX_SHIFTS} ended with no Signature claimed.`}</p>
       <table class="sc"><tr><th>Chef</th><th>Orders</th><th>Combos</th><th>Events</th><th>Sig</th><th>$÷3</th><th>Waste</th><th>Total</th></tr>
       ${res.rows.map((r, i) => `<tr class="${i === 0 ? 'win' : ''}"><td>${esc(r.p.name)}</td><td>${r.s.orders}</td><td>${r.s.combos}</td><td>${r.s.events}</td><td>${r.s.sig}</td><td>${r.s.money}</td><td>${r.s.spoiled + r.s.unsold + r.s.wip + r.s.unpaid}</td><td>${r.s.total}</td></tr>`).join('')}</table>
-      <div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">View table</button><button class="btn pri" data-act="newgame">Play again</button></div></div>`;
+      <div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">View table</button>${ui.net ? (ui.net.role === 'host' ? '<button class="btn pri" data-act="rematch">Rematch ▸</button><button class="btn" data-act="newgame">Leave</button>' : '<span class="muted">The host can start a rematch.</span><button class="btn" data-act="newgame">Leave</button>') : '<button class="btn pri" data-act="newgame">Play again</button>'}</div></div>`;
   }
   M.innerHTML = `<div class="modal">${h}</div>`;
   addTips(M); pvCheck();
@@ -556,7 +620,7 @@ function startGame() {
   flow();
 }
 
-function deckNext() { ui.modal = H().pending.length ? 'deck' : null; ui.peekOrder = null; flow(); }
+function deckNextModal() { ui.modal = H().pending.length ? 'deck' : null; ui.peekOrder = null; }
 function twoTap(key, msg) { const now = Date.now(); if (ui.tt && ui.tt.k === key && now - ui.tt.t < 3500) { ui.tt = null; return true; } ui.tt = { k: key, t: now }; toast(msg); return false; }
 // ───────── events
 document.addEventListener('click', e => {
@@ -565,38 +629,46 @@ document.addEventListener('click', e => {
   if (t.classList.contains('dis') && t.dataset.why) { toast(t.dataset.why); return; }
   const me = G && H(), err = x => { if (x) toast(typeof x === 'string' ? x : x.reason || x.err); };
   switch (a) {
+    case 'setmode': ui.setup.mode = t.dataset.m; ui.setup.name = ($('#nm') || {}).value || ui.setup.name; renderModal(); return;
+    case 'pvphost': ui.setup.name = ($('#nm') || {}).value || 'Chef'; leaveNet(); ui.net = { role: 'host', kind: 'connecting', text: 'Getting a game code…' }; ui.modal = 'lobby'; renderModal(); NET.host(ui.setup.name, netHandlers); return;
+    case 'pvpjoin': { ui.setup.name = ($('#nm') || {}).value || 'Chef'; const code = (($('#pvpcode') || {}).value || '').trim(); ui.setup.code = code;
+      if (!/^\d{4}$/.test(code)) { toast('Enter the 4-digit code from the host'); return; }
+      leaveNet(); ui.net = { role: 'guest', code, kind: 'connecting', text: 'Connecting to game ' + code + '…' }; ui.modal = 'lobby'; renderModal(); NET.join(code, ui.setup.name, netHandlers); return; }
+    case 'pvpcancel': leaveNet(); G = null; ui.modal = 'setup'; $('#app').innerHTML = ''; renderModal(); return;
+    case 'pvpreconnect': { const code = ui.net.code; Object.assign(ui.net, { kind: 'connecting', text: 'Reconnecting…' }); render(); NET.join(code, H().name, netHandlers); ui.net.role = 'guest'; ui.net.code = code; return; }
+    case 'rematch': NET.rematch(); return;
     case 'setai': ui.setup.ai = +t.dataset.n; ui.setup.name = ($('#nm') || {}).value || ui.setup.name; renderModal(); return;
     case 'start': ui.setup.name = ($('#nm') || {}).value || 'Chef'; startGame(); return;
     case 'rules': ui.prev = ui.modal === 'rules' ? ui.prev : ui.modal; ui.modal = 'rules'; renderModal(); return;
     case 'bellok': ui.modal = ui.bellPrev || null; ui.bellPrev = null; renderModal(); flow(); return;
     case 'close': ui.modal = (ui.modal === 'rules' && ui.prev) ? ui.prev : null; ui.prev = null; renderModal(); return;
-    case 'newgame': G = null; ui.modal = 'setup'; $('#app').innerHTML = ''; renderModal(); return;
+    case 'newgame': leaveNet(); G = null; ui.modal = 'setup'; $('#app').innerHTML = ''; renderModal(); return;
   }
   if (!G) return;
   switch (a) {
     case 'menu': ui.modal = 'menu'; renderModal(); return;
-    case 'newdish': { const d = CO.newDish(G, me, t.dataset.b); const r = CO.cook(G, me, d); if (!r.ok) { err(r.reason); return; } ui.modal = null; flow(); return; }
-    case 'newdishtoken': { const d = CO.newDish(G, me, t.dataset.b); const r = CO.cook(G, me, d, true); if (!r.ok) { err(r.reason); return; } ui.modal = null; flow(); return; }
-    case 'cooktoken': { const d = me.dishes.find(x => x.uid == t.dataset.d); const r = CO.cook(G, me, d, true); if (!r.ok) err(r.reason); flow(); return; }
-    case 'refreshpick': { const e2 = CO.refreshOrder(G, me, +t.dataset.i); if (e2) { err(e2); return; } ui.modal = me.pending.length ? 'deck' : null; toast('Order refreshed'); flow(); return; }
-    case 'refreshskip': CO.skipRefresh(G, me); ui.modal = me.pending.length ? 'deck' : null; flow(); return;
+    case 'newdish': doAction({ t: 'newdish', b: t.dataset.b }, () => { ui.modal = null; }); return;
+    case 'newdishtoken': doAction({ t: 'newdish', b: t.dataset.b, token: true }, () => { ui.modal = null; }); return;
+    case 'cooktoken': doAction({ t: 'cook', d: +t.dataset.d, token: true }); return;
+    case 'refreshpick': doAction({ t: 'refresh', i: +t.dataset.i }, () => { ui.modal = H().pending.length ? 'deck' : null; toast('Order refreshed'); }); return;
+    case 'refreshskip': doAction({ t: 'refreshskip' }, () => { ui.modal = H().pending.length ? 'deck' : null; }); return;
     case 'peektier': ui.peekTier = +t.dataset.t; renderModal(); return;
     case 'peekmove': { const i = +t.dataset.i, j = i + +t.dataset.d, o = ui.peekOrder; if (j >= 0 && j < o.length) [o[i], o[j]] = [o[j], o[i]]; renderModal(); return; }
-    case 'peekdone': { const e2 = CO.resolvePeek(G, me, ui.peekTier || 2, ui.peekOrder); if (e2) { err(e2); return; } ui.peekOrder = null; toast('Deck reordered'); deckNext(); return; }
-    case 'drawtier': err(CO.drawForPlace(G, me, +t.dataset.t)); renderModal(); flow(); return;
-    case 'placedrawn': { const e2 = CO.placeDrawn(G, me, t.dataset.i === '' ? null : +t.dataset.i); if (e2) { err(e2); return; } deckNext(); return; }
-    case 'takediscard': { const e2 = CO.takeFromDiscard(G, me, +t.dataset.u); if (e2) { err(e2); return; } toast('Added to your reserved orders'); deckNext(); return; }
-    case 'deckskip': CO.skipPending(G, me); ui.peekOrder = null; deckNext(); return;
+    case 'peekdone': doAction({ t: 'peek', tier: ui.peekTier || 2, order: ui.peekOrder.slice() }, () => { toast('Deck reordered'); deckNextModal(); }); return;
+    case 'drawtier': doAction({ t: 'draw', tier: +t.dataset.t }); return;
+    case 'placedrawn': doAction({ t: 'place', i: t.dataset.i === '' ? null : +t.dataset.i }, deckNextModal); return;
+    case 'takediscard': doAction({ t: 'take', u: +t.dataset.u }, () => { toast('Added to your reserved orders'); deckNextModal(); }); return;
+    case 'deckskip': doAction({ t: 'deckskip' }, deckNextModal); return;
     case 'discardview': ui.modal = 'discardview'; renderModal(); return;
-    case 'cook': { const d = me.dishes.find(x => x.uid == t.dataset.d); const r = CO.cook(G, me, d); if (!r.ok) err(r.reason); flow(); if (G.over) return; return; }
-    case 'build': err(CO.build(G, me, t.dataset.t)); flow(); return;
-    case 'store': { const d = me.dishes.find(x => x.uid == t.dataset.d); const w = t.dataset.w; err(CO.storeComp(G, me, d, +t.dataset.i, w === 'out' ? null : w)); flow(); return; }
-    case 'thaw': { const d = me.dishes.find(x => x.uid == t.dataset.d); err(CO.thaw(G, me, d, +t.dataset.i)); flow(); return; }
-    case 'scrap': { const d = me.dishes.find(x => x.uid == t.dataset.d); if (twoTap('scrap' + d.uid, `Tap again to scrap ${d.name} (its components count as waste)`)) CO.abandonDish(G, me, d); flow(); return; }
-    case 'reserve': err(CO.reserve(G, me, +t.dataset.i)); flow(); return;
-    case 'serve': { const src = t.dataset.src, i = +t.dataset.i, card = src === 'pq' ? me.pq[i] : G.queue[i]; const d = me.ready.find(x => x.base === card.id); const r = CO.serve(G, me, d.uid, src, i); if (r.err) err(r.err); else toast(`+$${r.money}  +${r.vp} VP${r.notes.length ? ' · ' + r.notes[0] : ''}`); if (me.refreshes > 0) ui.modal = 'refresh'; else if (me.pending.length) { ui.modal = 'deck'; ui.peekOrder = null; } flow(); return; }
-    case 'sig': { const e2 = CO.startSig(G, me, t.dataset.id); if (e2) { err(e2); return; } toast('Signature started — cook its steps; keep components fresh!'); flow(); return; }
-    case 'end': if (G.phase === 'turn' && CO.cur(G) === me) { if (me.actionsLeft > 0 && !twoTap('end', `${me.actionsLeft} Cook action${me.actionsLeft > 1 ? 's' : ''} left — tap End turn again to confirm`)) return; CO.endTurn(G); flow(); } return;
+    case 'cook': doAction({ t: 'cook', d: +t.dataset.d }); return;
+    case 'build': doAction({ t: 'build', x: t.dataset.t }); return;
+    case 'store': doAction({ t: 'store', d: +t.dataset.d, i: +t.dataset.i, w: t.dataset.w === 'out' ? null : t.dataset.w }); return;
+    case 'thaw': doAction({ t: 'thaw', d: +t.dataset.d, i: +t.dataset.i }); return;
+    case 'scrap': { const d = me.dishes.find(x => x.uid == t.dataset.d); if (d && twoTap('scrap' + d.uid, `Tap again to scrap ${d.name} (its components count as waste)`)) doAction({ t: 'scrap', d: d.uid }); else flow(); return; }
+    case 'reserve': doAction({ t: 'reserve', i: +t.dataset.i }); return;
+    case 'serve': doAction({ t: 'serve', src: t.dataset.src, i: +t.dataset.i }, r => { const x = r.res; toast(`+$${x.money}  +${x.vp} VP${x.notes.length ? ' · ' + x.notes[0] : ''}`); const m = H(); if (m.refreshes > 0) ui.modal = 'refresh'; else if (m.pending.length) { ui.modal = 'deck'; ui.peekOrder = null; } }); return;
+    case 'sig': doAction({ t: 'sig', id: t.dataset.id }, () => toast('Signature started — cook its steps; keep components fresh!')); return;
+    case 'end': if (G.phase === 'turn' && CO.cur(G) === me) { if (me.actionsLeft > 0 && !twoTap('end', `${me.actionsLeft} Cook action${me.actionsLeft > 1 ? 's' : ''} left — tap End turn again to confirm`)) return; doAction({ t: 'end' }); } return;
   }
 });
 window.addEventListener('load', () => { ui.modal = 'setup'; renderModal(); });
