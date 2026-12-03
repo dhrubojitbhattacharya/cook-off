@@ -96,16 +96,17 @@ The recipe catalogue lives in **`data/cards.csv`**, one row per unique card. It'
   - `gain $N if you've served 3+ <Tag> dishes`
   - `if you've served a <Tag> dish, gain $N`
   - `gain N free <Ingredient> next Dinner` (optionally with `$N`): grants 🎟️ free-step tokens. A token does the next step of any dish the player chooses instead of a Cook action: no Cook, no station slot, no ingredient cost. The station must still meet the card's gate, and it counts as that dish's one cook this turn. (The ingredient named on the card is flavour.)
+  - `gain $N and refresh one public Order`: after serving, the player picks a public order to replace with a new one of the same tier (lost if not used that turn).
   - `gain $N and …`: the money part runs; the rest is flagged.
 - **Scaling:** `+1 VP per N <Tag> dishes served (max +M)` or `+$1 per <Tag> dish served (max +$M)`. The dish being served counts.
 - **Tempo:**
   - `take an extra Cook action this turn`
   - `gain a temporary 4th queue slot next Shift`
   - `claim 2 Orders this turn` (a second reservation this turn)
+  - `refresh the entire public board`: every public order is replaced at once
 
-Run `node scripts/cards.js --report` to see which cards are partial or not yet supported. Currently 87 combos run fully, 3 partially and 10 not at all. The missing mechanics are:
+Run `node scripts/cards.js --report` to see which cards are partial or not yet supported. Currently 90 combos run fully, 1 partially and 9 not at all. The missing mechanics are:
 
-- refreshing a public order or the whole board
 - drawing or peeking at and reordering the deck
 - taking a recipe from the discard pile
 

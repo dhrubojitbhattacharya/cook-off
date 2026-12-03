@@ -255,7 +255,7 @@ const CARDS = {"recipes":[{"id":"breadbasket","name":"Bread Basket","tier":1,"ta
 {"id":"hashbrowns","name":"Hash Browns","tier":1,"tags":["FRIED","VEG"],"chain":["P","H"],"money":4,"vp":0,"gate":{},"bell":false,"copies":2,"comboKind":"EVOLUTION","comboText":"Once you've served a Dairy dish, evolve to Loaded Hash ($6/1).","evolvesTo":{"id":"loadedhash","name":"Loaded Hash","tier":1,"tags":["FRIED","VEG"],"chain":["P","H"],"money":6,"vp":1,"gate":{}},"combo":{"t":"evo","trig":"DAIRY","to":"loadedhash"}},
 {"id":"housesoup","name":"House Soup","tier":1,"tags":["SOUP","VEG"],"chain":["P","H"],"money":3,"vp":1,"gate":{},"bell":true,"copies":3,"comboKind":"EVOLUTION","comboText":"Once you've served any Dairy dish, evolve to Cream Soup ($5/2); +1 Dairy.","evolvesTo":{"id":"creamsoup","name":"Cream Soup","tier":1,"tags":["SOUP","VEG","DAIRY"],"chain":["P","H","+Dairy"],"money":5,"vp":2,"gate":{}},"combo":{"t":"evo","trig":"DAIRY","to":"creamsoup"}},
 {"id":"icedtea","name":"Iced Tea","tier":1,"tags":["COLD","SWEET"],"chain":["S"],"money":3,"vp":0,"gate":{},"bell":false,"copies":3,"comboKind":"EVOLUTION","comboText":"Once you've served a Sweet dish, evolve to Sweet Tea ($4/1).","evolvesTo":{"id":"sweettea","name":"Sweet Tea","tier":1,"tags":["COLD","SWEET"],"chain":["S"],"money":4,"vp":1,"gate":{}},"combo":{"t":"evo","trig":"SWEET","to":"sweettea"}},
-{"id":"lemonade","name":"Lemonade","tier":1,"tags":["COLD","SWEET"],"chain":["S"],"money":3,"vp":0,"gate":{},"bell":false,"copies":3,"comboKind":"ONE-SHOT","comboText":"When served, gain $1 and refresh one public Order.","combo":{"t":"one","cond":null,"min":0,"money":1,"vp":0,"missing":"refresh one public Order"}},
+{"id":"lemonade","name":"Lemonade","tier":1,"tags":["COLD","SWEET"],"chain":["S"],"money":3,"vp":0,"gate":{},"bell":false,"copies":3,"comboKind":"ONE-SHOT","comboText":"When served, gain $1 and refresh one public Order.","combo":{"t":"one","cond":null,"min":0,"money":1,"vp":0,"refresh":1}},
 {"id":"miniquiche","name":"Mini Quiche","tier":1,"tags":["BAKED","DAIRY"],"chain":["P","H"],"money":4,"vp":1,"gate":{},"bell":false,"copies":2,"comboKind":"ONE-SHOT","comboText":"When served, gain $2 if you've served a Baked dish.","combo":{"t":"one","cond":"BAKED","min":1,"money":2,"vp":0}},
 {"id":"nachoplate","name":"Nacho Plate","tier":1,"tags":["FRIED","DAIRY"],"chain":["H"],"money":4,"vp":1,"gate":{},"bell":true,"copies":3,"comboKind":"EVOLUTION","comboText":"Once you've served a Spiced dish, evolve to Loaded Nachos ($6/2); +1 Meat.","evolvesTo":{"id":"loadednachos","name":"Loaded Nachos","tier":1,"tags":["FRIED","DAIRY","MEAT"],"chain":["H","+Meat"],"money":6,"vp":2,"gate":{}},"combo":{"t":"evo","trig":"SPICED","to":"loadednachos"}},
 {"id":"onionrings","name":"Onion Rings","tier":1,"tags":["FRIED","VEG"],"chain":["P","H"],"money":4,"vp":0,"gate":{},"bell":false,"copies":3,"comboKind":"SCALING","comboText":"+$1 per Fried dish served (max +$5).","combo":{"t":"scale","unit":"money","tag":"FRIED","per":1,"max":5}},
@@ -287,7 +287,7 @@ const CARDS = {"recipes":[{"id":"breadbasket","name":"Bread Basket","tier":1,"ta
 {"id":"falafelwrap","name":"Falafel Wrap","tier":2,"tags":["FRIED","VEG"],"chain":["P","H","S"],"money":5,"vp":3,"gate":{},"bell":false,"copies":3,"comboKind":"EVOLUTION","comboText":"Once served a Dairy dish, evolve to Tzatziki Wrap ($6/4).","evolvesTo":{"id":"tzatzikiwrap","name":"Tzatziki Wrap","tier":2,"tags":["FRIED","VEG"],"chain":["P","H","S"],"money":6,"vp":4,"gate":{}},"combo":{"t":"evo","trig":"DAIRY","to":"tzatzikiwrap"}},
 {"id":"fishandchips","name":"Fish & Chips","tier":2,"tags":["FRIED","SEAFOOD"],"chain":["P","H","S"],"money":6,"vp":3,"gate":{},"bell":true,"copies":3,"comboKind":"ONE-SHOT","comboText":"When served, gain $4 if you've served any Fried dish.","combo":{"t":"one","cond":"FRIED","min":1,"money":4,"vp":0}},
 {"id":"frenchonionsoup","name":"French Onion Soup","tier":2,"tags":["SOUP","DAIRY"],"chain":["P","H"],"money":5,"vp":3,"gate":{},"bell":false,"copies":3,"comboKind":"EVOLUTION","comboText":"Once you've served a Baked dish, evolve to Gratinee ($6/4).","evolvesTo":{"id":"gratinee","name":"Gratinee","tier":2,"tags":["SOUP","DAIRY"],"chain":["P","H"],"money":6,"vp":4,"gate":{}},"combo":{"t":"evo","trig":"BAKED","to":"gratinee"}},
-{"id":"gnocchi","name":"Gnocchi","tier":2,"tags":["GRAIN","DAIRY"],"chain":["P","H","S"],"money":5,"vp":3,"gate":{},"bell":false,"copies":3,"comboKind":"ONE-SHOT","comboText":"When served, gain $2 and refresh a public Order.","combo":{"t":"one","cond":null,"min":0,"money":2,"vp":0,"missing":"refresh a public Order"}},
+{"id":"gnocchi","name":"Gnocchi","tier":2,"tags":["GRAIN","DAIRY"],"chain":["P","H","S"],"money":5,"vp":3,"gate":{},"bell":false,"copies":3,"comboKind":"ONE-SHOT","comboText":"When served, gain $2 and refresh a public Order.","combo":{"t":"one","cond":null,"min":0,"money":2,"vp":0,"refresh":1}},
 {"id":"grilledsalmon","name":"Grilled Salmon","tier":2,"tags":["GRILLED","SEAFOOD"],"chain":["P","H","S"],"money":6,"vp":4,"gate":{},"bell":false,"copies":2,"comboKind":"ONE-SHOT","comboText":"When served, gain 1 free Fish next Dinner.","combo":{"t":"one","cond":null,"min":0,"money":0,"vp":0,"free":{"ing":"Fish","n":1,"dinner":true}}},
 {"id":"lambkebab","name":"Lamb Kebab","tier":2,"tags":["GRILLED","SPICED"],"chain":["H","S"],"money":6,"vp":4,"gate":{},"bell":true,"copies":2,"comboKind":"ONE-SHOT","comboText":"When served, gain $3 if you've served a Spiced dish.","combo":{"t":"one","cond":"SPICED","min":1,"money":3,"vp":0}},
 {"id":"loadedpotato","name":"Loaded Potato","tier":2,"tags":["BAKED","DAIRY"],"chain":["O","S"],"money":5,"vp":3,"gate":{},"bell":false,"copies":3,"comboKind":"EVOLUTION","comboText":"Once served a Spiced dish, evolve to Chili Potato ($6/4).","evolvesTo":{"id":"chilipotato","name":"Chili Potato","tier":2,"tags":["BAKED","DAIRY"],"chain":["O","S"],"money":6,"vp":4,"gate":{}},"combo":{"t":"evo","trig":"SPICED","to":"chilipotato"}},
@@ -315,7 +315,7 @@ const CARDS = {"recipes":[{"id":"breadbasket","name":"Bread Basket","tier":1,"ta
 {"id":"waffles","name":"Waffles","tier":2,"tags":["BREAKFAST","SWEET"],"chain":["P","O"],"money":5,"vp":3,"gate":{},"bell":false,"copies":3,"comboKind":"ONE-SHOT","comboText":"When served, gain $3 if you've served a Breakfast dish.","combo":{"t":"one","cond":"BREAKFAST","min":1,"money":3,"vp":0}},
 {"id":"bakedalaska","name":"Baked Alaska","tier":3,"tags":["BAKED","SWEET"],"chain":["C","P","O"],"money":5,"vp":9,"gate":{},"bell":false,"copies":1,"comboKind":"TEMPO","comboText":"When served, peek top 5 deck cards and reorder.","combo":{"t":"text","kind":"TEMPO","missing":"When served, peek top 5 deck cards and reorder."}},
 {"id":"beefwellington","name":"Beef Wellington","tier":3,"tags":["BAKED","MEAT"],"chain":["H","P","O"],"money":5,"vp":9,"gate":{"heat":3},"bell":true,"copies":1,"comboKind":"TEMPO","comboText":"When served, peek the top 5 deck cards and reorder them.","combo":{"t":"text","kind":"TEMPO","missing":"When served, peek the top 5 deck cards and reorder them."}},
-{"id":"bouillabaisse","name":"Bouillabaisse","tier":3,"tags":["SOUP","SEAFOOD"],"chain":["P","H","S"],"money":3,"vp":8,"gate":{"heat":3},"bell":true,"copies":1,"comboKind":"TEMPO","comboText":"When served, refresh the entire public board and draw new Orders.","combo":{"t":"text","kind":"TEMPO","missing":"When served, refresh the entire public board and draw new Orders."}},
+{"id":"bouillabaisse","name":"Bouillabaisse","tier":3,"tags":["SOUP","SEAFOOD"],"chain":["P","H","S"],"money":3,"vp":8,"gate":{"heat":3},"bell":true,"copies":1,"comboKind":"TEMPO","comboText":"When served, refresh the entire public board and draw new Orders.","combo":{"t":"tempo","fx":"board"}},
 {"id":"chocolatefondant","name":"Chocolate Fondant","tier":3,"tags":["BAKED","SWEET"],"chain":["P","O"],"money":5,"vp":8,"gate":{},"bell":false,"copies":2,"comboKind":"TEMPO","comboText":"When served, claim 2 Orders this turn instead of 1.","combo":{"t":"tempo","fx":"claim2"}},
 {"id":"coqauvin","name":"Coq au Vin","tier":3,"tags":["SOUP","MEAT"],"chain":["H","H","S"],"money":4,"vp":8,"gate":{"heat":3},"bell":false,"copies":1,"comboKind":"ONE-SHOT","comboText":"When served, gain $5 and 1 free Meat next Dinner.","combo":{"t":"one","cond":null,"min":0,"money":5,"vp":0,"free":{"ing":"Meat","n":1,"dinner":true}}},
 {"id":"cremebrulee","name":"Crème Brûlée","tier":3,"tags":["BAKED","SWEET"],"chain":["P","O"],"money":5,"vp":7,"gate":{},"bell":false,"copies":2,"comboKind":"TEMPO","comboText":"When served, take any Recipe from the discard into your queue.","combo":{"t":"text","kind":"TEMPO","missing":"When served, take any Recipe from the discard into your queue."}},
@@ -413,7 +413,7 @@ function comboText(c, rec) {
   if (c.t === 'tempo') return TEMPO_TEXT[c.fx] || '';
   return '';
 }
-const TEMPO_TEXT = { extra: 'Tempo: +1 Cook action next turn.', action: 'Tempo: +1 Cook action this turn.', slot: 'Tempo: +1 personal-queue slot next Shift.', claim2: 'Tempo: reserve a second order this turn.' };
+const TEMPO_TEXT = { extra: 'Tempo: +1 Cook action next turn.', action: 'Tempo: +1 Cook action this turn.', slot: 'Tempo: +1 personal-queue slot next Shift.', claim2: 'Tempo: reserve a second order this turn.', board: 'Tempo: refresh the whole order board.' };
 // Where a player stands on a recipe's combo, mirroring serve(). Pure; for display.
 // state: 'done' (claimed / upgraded / maxed), 'active' (pays on the next serve), 'ready' (condition met,
 // fires on the next serve), 'pending' (condition not met yet), 'always' (Tempo), 'off' (no combo applies).
@@ -431,7 +431,7 @@ function comboStatus(G, p, baseId) {
   }
   if (p.evolved[baseId]) return { state: 'off', text: 'No combo on your upgraded version' };
   if (c.t === 'one') {
-    const gain = [c.money ? '$' + c.money : '', c.vp ? '+' + c.vp + ' VP' : '', c.free ? `${c.free.n} free ${c.free.ing}` : ''].filter(Boolean).join(' + ') || 'its effect';
+    const gain = [c.money ? '$' + c.money : '', c.vp ? '+' + c.vp + ' VP' : '', c.free ? `${c.free.n} free ${c.free.ing}` : '', c.refresh ? 'an order refresh' : ''].filter(Boolean).join(' + ') || 'its effect';
     if (p.once[baseId]) return Object.assign({ state: 'done', text: `Claimed (${gain})` }, miss);
     if (!c.cond) return Object.assign({ state: 'ready', text: `${gain} on your next serve` }, miss);
     const min = c.min || 1;
@@ -478,7 +478,7 @@ function newGame(opts) {
     total: 4, pendingHire: 0, pendingCooks: 0, pendingMarkets: 0, workers: { cooks: CFG.START_COOKS, markets: CFG.START_MARKETERS },
     st: { prep: 1, heat: 1, pass: 1, oven: 0, cold: 0 }, fridge: false, freezer: false,
     dishes: [], ready: [], pq: [], served: {}, servedList: [], once: {}, evolved: {}, spoiled: 0, delivered: 0, unpaid: 0, income: 0,
-    actionsLeft: 0, used: {}, claimed: false, extraClaims: 0, tokens: [], extraNext: 0, slotNext: 0, slotBonus: 0, shiftDeliveries: 0, claims: [], sigDone: null,
+    actionsLeft: 0, used: {}, claimed: false, extraClaims: 0, tokens: [], refreshes: 0, extraNext: 0, slotNext: 0, slotBonus: 0, shiftDeliveries: 0, claims: [], sigDone: null,
   }));
   G.first = opts.first || 0;
   G.sigs = shuffle(G, SIGS.slice()).slice(0, G.players.length + 1).map(s => Object.assign({}, s, { claimedBy: null }));
@@ -515,6 +515,22 @@ function fillQueue(G) {
   }
 }
 function queueRemove(G, idx) { G.queue.splice(idx, 1); fillQueue(G); }
+// Refresh: replace one public order in place with a new card of the same tier (a removed Dinner doesn't ring the bell)
+function refreshOrder(G, p, qi) {
+  if (G.phase !== 'turn' || cur(G) !== p) return 'Not your turn';
+  if (!(p.refreshes > 0)) return 'No order refresh available';
+  const old = G.queue[qi]; if (!old) return 'No such order';
+  G.queue[qi] = drawCard(G, R[old.id].tier); p.refreshes--;
+  fillQueue(G); // keeps the "at least one Dinner" guarantee
+  log(G, `♻️ ${p.name} refreshes ${R[old.id].name} → ${R[G.queue[qi].id].name}.`, 'order', p.id);
+  return null;
+}
+function skipRefresh(G, p) { p.refreshes = 0; }
+// Refresh the whole board: every public order is replaced
+function refreshBoard(G, p) {
+  G.queue = []; fillQueue(G);
+  log(G, `♻️ ${p.name} refreshes the whole order board.`, 'order', p.id);
+}
 function bellLocked(G) { return G.shift === 1 && G.round === 1; } // nobody rings the bell on their very first turn
 function queueAdvance(G, times) { // conveyor: oldest card leaves the back; if it's a Dinner the rush passes and the bell rings
   for (let i = 0; i < times; i++) {
@@ -551,7 +567,8 @@ function cur(G) { return G.players[G.order[G.turnPos]]; }
 function beginTurn(G) {
   const p = cur(G);
   G.turnNo++;
-  p.used = {}; p.claimed = false; p.extraClaims = 0; p.actionsLeft = p.workers.cooks + p.extraNext; p.extraNext = 0;
+  // (an unused order refresh is lost at the end of the turn)
+  p.used = {}; p.claimed = false; p.extraClaims = 0; p.refreshes = 0; p.actionsLeft = p.workers.cooks + p.extraNext; p.extraNext = 0;
   // 01 Age your prep
   const amt = G.fx.heatwave ? 2 : 1;
   for (const d of p.dishes) for (const s of d.steps) {
@@ -748,6 +765,7 @@ function serve(G, p, dishUid, src, idx) {
     if (c.t === 'one' && !p.once[rec.id] && (!c.cond || (before[c.cond] || 0) >= (c.min || 1))) {
       p.once[rec.id] = true; p.money += c.money; p.comboVP += c.vp;
       if (c.money || c.vp) notes.push(`Combo: ${c.money ? '+$' + c.money : '+' + c.vp + ' VP'}`);
+      if (c.refresh) { p.refreshes += c.refresh; notes.push('Refresh one public order'); }
       if (c.free) { for (let i = 0; i < c.free.n; i++) p.tokens.push({ ing: c.free.ing, dinner: c.free.dinner }); notes.push(`+${c.free.n} free ${c.free.ing}${c.free.dinner ? ' for your next Dinner' : ''}`); }
     }
     if (c.t === 'scale') { const b = Math.min(c.max, Math.floor((p.served[c.tag] || 0) / c.per)); if (b > 0) { if (c.unit === 'money') { p.money += b; notes.push(`Combo: +$${b}`); } else { p.comboVP += b; notes.push(`Combo: +${b} VP`); } } }
@@ -755,6 +773,7 @@ function serve(G, p, dishUid, src, idx) {
       if (c.fx === 'extra') { p.extraNext++; notes.push('Tempo: +1 action next turn'); }
       else if (c.fx === 'action') { p.actionsLeft++; notes.push('Tempo: +1 Cook action now'); }
       else if (c.fx === 'claim2') { p.extraClaims++; notes.push('Tempo: reserve a second order this turn'); }
+      else if (c.fx === 'board') { refreshBoard(G, p); notes.push('Tempo: the whole board is refreshed'); }
       else { p.slotNext++; notes.push('Tempo: +1 queue slot next Shift'); }
     }
   }
@@ -842,6 +861,17 @@ function aiStep(G, p) {
     });
     if (pick && !(G.players.length > 1 && pick.v < 8)) { if (!reserve(G, p, pick.i)) return 'reserve'; }
   }
+  // 2a. a pending order refresh: replace the public order this chef values least
+  if (p.refreshes > 0) {
+    let worst = -1, wv = Infinity;
+    G.queue.forEach((c, i) => {
+      const f = formOf(p, c.id), mine = p.dishes.some(d => d.base === c.id) || p.ready.some(d => d.base === c.id);
+      const v = mine ? 1e6 : (canCookChain(p, f) ? f.money + 1.3 * f.vp : 0) + (R[c.id].bell ? 0.5 : 0);
+      if (v < wv) { wv = v; worst = i; }
+    });
+    if (worst >= 0 && !refreshOrder(G, p, worst)) return 'refresh';
+    p.refreshes = 0;
+  }
   // 2b. free: thaw frozen parts of any dish that is one step from done, so it can be finished
   for (const d of p.dishes) if (remainingSteps(d) === 1) for (let i = 0; i < d.steps.length; i++) { const c = d.steps[i].comp; if (c && c.store === 'freezer') { thaw(G, p, d, i); return 'store'; } }
   // 3. candidate actions that use a Cook
@@ -922,7 +952,7 @@ function aiStep(G, p) {
 }
 
 root.CO = { CFG, R, BASE, SIGS, EVENTS, CODE, SNAME, SICON, ING, newGame, cur, beginTurn, endTurn, checkCook, cook, newDish, abandonDish, storeComp, thaw,
-  buildInfo, build, reserve, serve, canServe, sigStatus, startSig, score, aiStep, comboText, comboStatus, stepLabel, depth, wip, stored, formOf, needLevel, canCookChain, cap, shelfFor, endGame, bellLocked, maxDishes };
+  buildInfo, build, reserve, serve, canServe, sigStatus, startSig, score, aiStep, comboText, comboStatus, stepLabel, depth, wip, stored, formOf, needLevel, canCookChain, cap, shelfFor, endGame, bellLocked, maxDishes, refreshOrder, skipRefresh };
 if (typeof module !== 'undefined') module.exports = root.CO;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script><script>/* COOK OFF — UI */
@@ -1249,6 +1279,14 @@ function renderModal() {
       <p class="muted">Still to play this round: ${left.length ? left.map(esc).join(', ') : 'nobody'}. Plate and serve what you can; unfinished components age again at Cleanup, then wages are paid.</p>`;
     h += `
       <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn pri" data-act="bellok">Got it ▸</button></div></div>`;
+  } else if (ui.modal === 'refresh') {
+    if (!(me.refreshes > 0)) { ui.modal = null; M.innerHTML = ''; return; }
+    h = `<div class="card wide"><h2>♻️ Refresh an order</h2>
+      <p class="muted" style="font-size:12px">Pick one public order to discard; a new order of the same tier takes its place. Use it now or lose it at the end of your turn.</p>
+      <div class="menu">${G.queue.map((c, i) => { const r = R[c.id]; return `<div class="mi t${r.tier}"><div class="row" style="justify-content:space-between"><span class="nm">${esc(r.name)}</span><span>T${r.tier}${r.bell ? ' 🔔' : ''}</span></div>
+        <div class="tags">${r.tags.map(tag).join('')}</div><div><b>$${r.money} · ⭐${r.vp}</b> <span class="muted">slot ${i + 1}${i >= CFG.QSIZE - 2 ? ' · leaving soon' : ''}</span></div>
+        <button class="btn sm pri" data-act="refreshpick" data-i="${i}" data-tip="Discard ${esc(r.name)} and draw a new Tier-${r.tier} order in its place.">♻️ Replace</button></div>`; }).join('')}</div>
+      <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-act="refreshskip" data-tip="Keep the board as it is (the refresh is lost).">Keep the board</button></div></div>`;
   } else if (ui.modal === 'over') {
     const res = G.result, win = res.rows[0].p;
     h = `<div class="card wide"><h2>${win.id === 0 ? '🏆 You win!' : '🍽️ ' + esc(win.name) + ' wins'}</h2>
@@ -1448,13 +1486,15 @@ document.addEventListener('click', e => {
     case 'newdish': { const d = CO.newDish(G, me, t.dataset.b); const r = CO.cook(G, me, d); if (!r.ok) { err(r.reason); return; } ui.modal = null; flow(); return; }
     case 'newdishtoken': { const d = CO.newDish(G, me, t.dataset.b); const r = CO.cook(G, me, d, true); if (!r.ok) { err(r.reason); return; } ui.modal = null; flow(); return; }
     case 'cooktoken': { const d = me.dishes.find(x => x.uid == t.dataset.d); const r = CO.cook(G, me, d, true); if (!r.ok) err(r.reason); flow(); return; }
+    case 'refreshpick': { const e2 = CO.refreshOrder(G, me, +t.dataset.i); if (e2) { err(e2); return; } ui.modal = null; toast('Order refreshed'); flow(); return; }
+    case 'refreshskip': CO.skipRefresh(G, me); ui.modal = null; flow(); return;
     case 'cook': { const d = me.dishes.find(x => x.uid == t.dataset.d); const r = CO.cook(G, me, d); if (!r.ok) err(r.reason); flow(); if (G.over) return; return; }
     case 'build': err(CO.build(G, me, t.dataset.t)); flow(); return;
     case 'store': { const d = me.dishes.find(x => x.uid == t.dataset.d); const w = t.dataset.w; err(CO.storeComp(G, me, d, +t.dataset.i, w === 'out' ? null : w)); flow(); return; }
     case 'thaw': { const d = me.dishes.find(x => x.uid == t.dataset.d); err(CO.thaw(G, me, d, +t.dataset.i)); flow(); return; }
     case 'scrap': { const d = me.dishes.find(x => x.uid == t.dataset.d); if (twoTap('scrap' + d.uid, `Tap again to scrap ${d.name} (its components count as waste)`)) CO.abandonDish(G, me, d); flow(); return; }
     case 'reserve': err(CO.reserve(G, me, +t.dataset.i)); flow(); return;
-    case 'serve': { const src = t.dataset.src, i = +t.dataset.i, card = src === 'pq' ? me.pq[i] : G.queue[i]; const d = me.ready.find(x => x.base === card.id); const r = CO.serve(G, me, d.uid, src, i); if (r.err) err(r.err); else toast(`+$${r.money}  +${r.vp} VP${r.notes.length ? ' · ' + r.notes[0] : ''}`); flow(); return; }
+    case 'serve': { const src = t.dataset.src, i = +t.dataset.i, card = src === 'pq' ? me.pq[i] : G.queue[i]; const d = me.ready.find(x => x.base === card.id); const r = CO.serve(G, me, d.uid, src, i); if (r.err) err(r.err); else toast(`+$${r.money}  +${r.vp} VP${r.notes.length ? ' · ' + r.notes[0] : ''}`); if (me.refreshes > 0) ui.modal = 'refresh'; flow(); return; }
     case 'sig': { const e2 = CO.startSig(G, me, t.dataset.id); if (e2) { err(e2); return; } toast('Signature started — cook its steps; keep components fresh!'); flow(); return; }
     case 'end': if (G.phase === 'turn' && CO.cur(G) === me) { if (me.actionsLeft > 0 && !twoTap('end', `${me.actionsLeft} Cook action${me.actionsLeft > 1 ? 's' : ''} left — tap End turn again to confirm`)) return; CO.endTurn(G); flow(); } return;
   }

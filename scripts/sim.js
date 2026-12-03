@@ -28,3 +28,6 @@ const avg=a=>(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1);
 console.log(JSON.stringify({games:N,ais:nAI,finished:N-failed,reasons:stats.reasons,avgShifts:avg(stats.shifts),avgScore:avg(stats.scores),avgDeliveries:avg(stats.deliv),avgMoney:avg(stats.money),unpaidPerGame:(stats.unpaid/N).toFixed(2),spoilPerGame:(stats.spoiled/N).toFixed(1),wins:stats.wins}));
 if(process.argv[4]){const G=play(+process.argv[4],nAI);console.log(G.log.slice(-60).map(l=>l.msg).join('\n'));console.log(JSON.stringify(G.result.rows.map(r=>[r.p.name,r.s])));}
 if(failed){console.error(`FAIL: ${failed}/${N} game(s) did not finish cleanly`);process.exit(1);}
+// Sanity floor: a broken rule can leave games that "finish" with nobody able to act.
+const avgDel=stats.deliv.reduce((x,y)=>x+y,0)/Math.max(1,stats.deliv.length);
+if(avgDel<3){console.error(`FAIL: only ${avgDel.toFixed(1)} dishes served per chef on average (expected well above 3)`);process.exit(1);}

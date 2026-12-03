@@ -322,6 +322,14 @@ function renderModal() {
       <p class="muted">Still to play this round: ${left.length ? left.map(esc).join(', ') : 'nobody'}. Plate and serve what you can; unfinished components age again at Cleanup, then wages are paid.</p>`;
     h += `
       <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn pri" data-act="bellok">Got it ▸</button></div></div>`;
+  } else if (ui.modal === 'refresh') {
+    if (!(me.refreshes > 0)) { ui.modal = null; M.innerHTML = ''; return; }
+    h = `<div class="card wide"><h2>♻️ Refresh an order</h2>
+      <p class="muted" style="font-size:12px">Pick one public order to discard; a new order of the same tier takes its place. Use it now or lose it at the end of your turn.</p>
+      <div class="menu">${G.queue.map((c, i) => { const r = R[c.id]; return `<div class="mi t${r.tier}"><div class="row" style="justify-content:space-between"><span class="nm">${esc(r.name)}</span><span>T${r.tier}${r.bell ? ' 🔔' : ''}</span></div>
+        <div class="tags">${r.tags.map(tag).join('')}</div><div><b>$${r.money} · ⭐${r.vp}</b> <span class="muted">slot ${i + 1}${i >= CFG.QSIZE - 2 ? ' · leaving soon' : ''}</span></div>
+        <button class="btn sm pri" data-act="refreshpick" data-i="${i}" data-tip="Discard ${esc(r.name)} and draw a new Tier-${r.tier} order in its place.">♻️ Replace</button></div>`; }).join('')}</div>
+      <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-act="refreshskip" data-tip="Keep the board as it is (the refresh is lost).">Keep the board</button></div></div>`;
   } else if (ui.modal === 'over') {
     const res = G.result, win = res.rows[0].p;
     h = `<div class="card wide"><h2>${win.id === 0 ? '🏆 You win!' : '🍽️ ' + esc(win.name) + ' wins'}</h2>
@@ -521,13 +529,15 @@ document.addEventListener('click', e => {
     case 'newdish': { const d = CO.newDish(G, me, t.dataset.b); const r = CO.cook(G, me, d); if (!r.ok) { err(r.reason); return; } ui.modal = null; flow(); return; }
     case 'newdishtoken': { const d = CO.newDish(G, me, t.dataset.b); const r = CO.cook(G, me, d, true); if (!r.ok) { err(r.reason); return; } ui.modal = null; flow(); return; }
     case 'cooktoken': { const d = me.dishes.find(x => x.uid == t.dataset.d); const r = CO.cook(G, me, d, true); if (!r.ok) err(r.reason); flow(); return; }
+    case 'refreshpick': { const e2 = CO.refreshOrder(G, me, +t.dataset.i); if (e2) { err(e2); return; } ui.modal = null; toast('Order refreshed'); flow(); return; }
+    case 'refreshskip': CO.skipRefresh(G, me); ui.modal = null; flow(); return;
     case 'cook': { const d = me.dishes.find(x => x.uid == t.dataset.d); const r = CO.cook(G, me, d); if (!r.ok) err(r.reason); flow(); if (G.over) return; return; }
     case 'build': err(CO.build(G, me, t.dataset.t)); flow(); return;
     case 'store': { const d = me.dishes.find(x => x.uid == t.dataset.d); const w = t.dataset.w; err(CO.storeComp(G, me, d, +t.dataset.i, w === 'out' ? null : w)); flow(); return; }
     case 'thaw': { const d = me.dishes.find(x => x.uid == t.dataset.d); err(CO.thaw(G, me, d, +t.dataset.i)); flow(); return; }
     case 'scrap': { const d = me.dishes.find(x => x.uid == t.dataset.d); if (twoTap('scrap' + d.uid, `Tap again to scrap ${d.name} (its components count as waste)`)) CO.abandonDish(G, me, d); flow(); return; }
     case 'reserve': err(CO.reserve(G, me, +t.dataset.i)); flow(); return;
-    case 'serve': { const src = t.dataset.src, i = +t.dataset.i, card = src === 'pq' ? me.pq[i] : G.queue[i]; const d = me.ready.find(x => x.base === card.id); const r = CO.serve(G, me, d.uid, src, i); if (r.err) err(r.err); else toast(`+$${r.money}  +${r.vp} VP${r.notes.length ? ' · ' + r.notes[0] : ''}`); flow(); return; }
+    case 'serve': { const src = t.dataset.src, i = +t.dataset.i, card = src === 'pq' ? me.pq[i] : G.queue[i]; const d = me.ready.find(x => x.base === card.id); const r = CO.serve(G, me, d.uid, src, i); if (r.err) err(r.err); else toast(`+$${r.money}  +${r.vp} VP${r.notes.length ? ' · ' + r.notes[0] : ''}`); if (me.refreshes > 0) ui.modal = 'refresh'; flow(); return; }
     case 'sig': { const e2 = CO.startSig(G, me, t.dataset.id); if (e2) { err(e2); return; } toast('Signature started — cook its steps; keep components fresh!'); flow(); return; }
     case 'end': if (G.phase === 'turn' && CO.cur(G) === me) { if (me.actionsLeft > 0 && !twoTap('end', `${me.actionsLeft} Cook action${me.actionsLeft > 1 ? 's' : ''} left — tap End turn again to confirm`)) return; CO.endTurn(G); flow(); } return;
   }
