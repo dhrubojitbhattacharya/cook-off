@@ -19,6 +19,16 @@ const cards = read('cards.js');
 const engine = read('engine.js');
 const ui = read('ui.js');
 
+// 2. card illustrations: data/art/<card-id>.webp -> window.CO_ART (data URIs, so index.html stays one offline file)
+const artDir = path.join(root, 'data', 'art');
+const art = {};
+if (fs.existsSync(artDir)) for (const f of fs.readdirSync(artDir).sort()) {
+  if (f.endsWith('.webp')) art[f.slice(0, -5)] = 'data:image/webp;base64,' + fs.readFileSync(path.join(artDir, f)).toString('base64');
+}
+const missingArt = recipes.filter(r => !art[r.id]).map(r => r.id);
+console.log(`Art: ${Object.keys(art).length} illustrations${missingArt.length ? ` (no art for: ${missingArt.join(', ')})` : ''}`);
+const artJs = 'window.CO_ART = ' + JSON.stringify(art).replace(/","/g, '",\n"') + ';';
+
 // An inline <script> ends at the first "</script", so refuse to build if a source contains one.
 for (const [name, src] of [['cards.js', cards], ['engine.js', engine], ['ui.js', ui]]) {
   if (/<\/script/i.test(src)) throw new Error(`src/${name} contains "</script" and cannot be inlined`);
@@ -29,7 +39,7 @@ const html = '<!DOCTYPE html>\n'
   + '<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n'
   + '<title>COOK OFF — The Chef\'s Game</title><style>' + css + '</style></head>\n'
   + '<body><div id="app"></div><div id="modal"></div><div class="toast" id="toast" style="display:none"></div>\n'
-  + '<script>' + cards + '</script><script>' + engine + '</script><script>' + ui + '</script></body></html>';
+  + '<script>' + cards + '</script><script>' + artJs + '</script><script>' + engine + '</script><script>' + ui + '</script></body></html>';
 
 const out = path.join(root, 'index.html');
 fs.writeFileSync(out, html);

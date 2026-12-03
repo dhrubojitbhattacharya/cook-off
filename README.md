@@ -31,6 +31,7 @@ The in-game **Rules** button has the same summary.
 ```
 data/
   cards.csv     Recipe card catalogue (source of truth).
+  art/          One illustration per recipe card (<card-id>.webp), embedded into index.html by the build.
 src/
   cards.js      GENERATED from data/cards.csv by scripts/cards.js (do not edit).
   engine.js     Rules engine + AI. Pure JS, no DOM; runs in the browser (window.CO) and in Node (require).
@@ -38,8 +39,9 @@ src/
   style.css     Flat kitchen theme.
 scripts/
   cards.js      CSV → src/cards.js converter (parses combo text). `--report` lists unsupported combos.
-  cards-from-pdf.py   Rebuilds data/cards.csv from the print-and-play card PDF.
-  build.js      Runs the card converter, then inlines src/* into index.html.
+  cards-from-pdf.py   Rebuilds data/cards.csv from the print-and-play card PDF (plain or illustrated).
+  art-from-pdf.py     Extracts the card illustrations from the illustrated PDF into data/art/.
+  build.js      Runs the card converter, then inlines src/* and data/art/* into index.html.
   sim.js        Headless AI-vs-AI simulator / smoke test.
 index.html      Built output (committed, served by GitHub Pages).
 .github/workflows/smoke.yml   CI: build freshness check + simulator runs.
@@ -110,7 +112,7 @@ Run `node scripts/cards.js --report` to see which cards are partial or not yet s
 - drawing or peeking at and reordering the deck
 - taking a recipe from the discard pile
 
-**Importing from the print-and-play PDF.** `scripts/cards-from-pdf.py` rebuilds the CSV from the card PDF. It needs `pdftotext` from poppler-utils.
+**Importing from the print-and-play PDF.** `scripts/cards-from-pdf.py` rebuilds the CSV from the card PDF, plain or illustrated. It needs `pdftotext` from poppler-utils.
 
 ```bash
 pdftotext -raw COOK_OFF_Recipe_Cards_PnP.pdf cards.txt
@@ -119,6 +121,18 @@ pdftotext -raw COOK_OFF_Recipe_Cards_PnP.pdf cards.txt
 ```bash
 python3 scripts/cards-from-pdf.py cards.txt data/cards.csv
 ```
+
+**Card illustrations.** `scripts/art-from-pdf.py` cuts each card's round food illustration out of the illustrated PDF into `data/art/<card-id>.webp`: 160 px, transparent corners, about 3 KB each. It finds the circles by their beige ring and matches the Nth circle to the Nth row of `data/cards.csv`, refusing to write anything if the counts differ. It needs `pdftoppm` (poppler-utils), Pillow with WebP, and numpy.
+
+```bash
+pdftoppm -r 300 -png COOK_OFF_Recipe_Cards_Illustrated.pdf pages/pg
+```
+
+```bash
+python3 scripts/art-from-pdf.py pages data/cards.csv data/art
+```
+
+`npm run build` embeds every file in `data/art/` as a data URI, so `index.html` stays a single offline file (about 0.5 MB with all 100 pictures). A card with no picture simply shows none; upgraded dishes use their base card's picture.
 
 ### Signatures and events
 

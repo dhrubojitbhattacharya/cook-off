@@ -24,6 +24,11 @@ function comboChip(base) {
   const miss = st.missing ? `<span class="cst miss" data-tip="This part of the printed combo isn't in this web build yet: ${esc(st.missing)}">⚠ Not in this build yet${st.state === 'off' ? '' : ': ' + esc(st.missing)}</span>` : '';
   return st.state === 'off' && st.missing ? miss : `<span class="cst ${st.state}" data-tip="${esc(CST_TIP[st.state])}">${CST_ICON[st.state]} ${esc(st.text)}</span>${miss}`;
 }
+// Card illustration from window.CO_ART (inlined by the build); '' if a card has none
+function art(id, cls) {
+  const A = window.CO_ART || {}, r = R[id], src = A[id] || (r && A[r.base]);
+  return src ? `<img class="art ${cls || ''}" src="${src}" alt="" draggable="false">` : '';
+}
 function orderCard(card, i, src) {
   const r = R[card.id], me = H(), mine = CO.formOf(me, card.id);
   const dish = me.ready.find(d => d.base === card.id);
@@ -42,6 +47,7 @@ function orderCard(card, i, src) {
   return `<div class="ord t${r.tier} ${r.bell ? 'bell' : ''} ${old ? 'old' : ''}" data-card="${card.id}">
     ${old ? '<span class="leaving">leaving</span>' : ''}
     <div class="meta"><span>TIER ${r.tier}</span><span>${r.bell ? '🔔 DINNER' : ''}</span></div>
+    ${art(card.id, 'ord-art')}
     <div class="nm">${esc(r.name)}</div>
     <div class="tags">${r.tags.map(tag).join('')}</div>
     ${chain(r.chain)}
@@ -82,7 +88,7 @@ function dishHTML(d) {
     return `<div class="step"><span>${ic}</span><span class="lbl">${esc(lbl)}</span></div>`;
   }).join('');
   const worked = myTurn && d.workedTurn === G.turnNo;
-  return `<div class="dish ${d.sig ? 'sig' : ''} ${worked ? 'worked' : ''}" data-card="${d.sig ? d.sigId : d.rid}">${worked ? '<span class="workedtag" data-tip="One cook per dish per turn: this dish can be worked again next turn.">✓ worked this turn</span>' : ''}<div class="hd"><div><div class="nm">${esc(d.name)}</div><div class="tags">${d.tags.map(tag).join('')}</div></div>${ordNote}</div>
+  return `<div class="dish ${d.sig ? 'sig' : ''} ${worked ? 'worked' : ''}" data-card="${d.sig ? d.sigId : d.rid}">${worked ? '<span class="workedtag" data-tip="One cook per dish per turn: this dish can be worked again next turn.">✓ worked this turn</span>' : ''}<div class="hd">${d.sig ? '' : art(d.rid, 'dish-art')}<div style="flex:1"><div class="nm">${esc(d.name)}</div><div class="tags">${d.tags.map(tag).join('')}</div></div>${ordNote}</div>
     <div class="steps">${steps}</div>
     <div style="text-align:right;margin-top:5px"><button class="mini" data-act="scrap" data-d="${d.uid}" data-tip="Throw this dish away. Each cooked component counts as waste (−1 VP). Tap twice to confirm.">scrap dish</button></div></div>`;
 }
@@ -148,6 +154,7 @@ function servedParts(p) {
   const upg = Object.entries(p.evolved).map(([b, e]) => `${esc(R[b].name)} → <b>${esc(R[e].name)}</b>`).join(', ');
   const cards = ordered.map(({ s, n, money, vp }) => `<div class="plate t${s.tier} ${s.sig ? 'sig' : ''} ${n > 1 ? 'stk' : ''} ${n > 2 ? 'stk3' : ''}" data-card="${s.rid}">
       ${n > 1 ? `<span class="cnt">×${n}</span>` : ''}
+      ${s.sig ? '' : art(s.rid, 'plate-art')}
       <div class="meta">${s.sig ? '⭐ SIGNATURE' : 'TIER ' + s.tier}</div>
       <div class="nm">${esc(s.name)}</div>
       <div class="tags">${s.tags.map(tag).join('')}</div>
@@ -279,7 +286,7 @@ function renderModal() {
       if (it.busy) parts.push(`<span class="src busy" data-tip="You already have this dish cooking or plated.">🍳 ${it.busy} already on the go</span>`);
       return `<div class="srcs">${parts.join('')}</div>`;
     };
-    const card = it => { const { f, base, chk } = it; return `<div class="mi ${it.src}" data-card="${f.id}"><div class="row" style="justify-content:space-between"><span class="nm">${esc(f.name)}</span><span>T${f.tier}${R[base].bell ? ' 🔔' : ''}</span></div>
+    const card = it => { const { f, base, chk } = it; return `<div class="mi ${it.src}" data-card="${f.id}"><div class="row" style="justify-content:space-between;flex-wrap:nowrap">${art(f.id, 'mi-art')}<span class="nm" style="flex:1">${esc(f.name)}</span><span>T${f.tier}${R[base].bell ? ' 🔔' : ''}</span></div>
         ${srcBadge(it)}
         <div class="tags">${f.tags.map(tag).join('')}</div>${chain(f.chain)}<div><b>$${f.money} · ⭐${f.vp}</b></div>
         <div class="muted" style="font-size:10px">${esc(CO.comboText(R[base].combo, R[base]))}</div>${comboChip(base)}
@@ -326,7 +333,7 @@ function renderModal() {
     if (!(me.refreshes > 0)) { ui.modal = null; M.innerHTML = ''; return; }
     h = `<div class="card wide"><h2>♻️ Refresh an order</h2>
       <p class="muted" style="font-size:12px">Pick one public order to discard; a new order of the same tier takes its place. Use it now or lose it at the end of your turn.</p>
-      <div class="menu">${G.queue.map((c, i) => { const r = R[c.id]; return `<div class="mi t${r.tier}"><div class="row" style="justify-content:space-between"><span class="nm">${esc(r.name)}</span><span>T${r.tier}${r.bell ? ' 🔔' : ''}</span></div>
+      <div class="menu">${G.queue.map((c, i) => { const r = R[c.id]; return `<div class="mi t${r.tier}"><div class="row" style="justify-content:space-between;flex-wrap:nowrap">${art(c.id, 'mi-art')}<span class="nm" style="flex:1">${esc(r.name)}</span><span>T${r.tier}${r.bell ? ' 🔔' : ''}</span></div>
         <div class="tags">${r.tags.map(tag).join('')}</div><div><b>$${r.money} · ⭐${r.vp}</b> <span class="muted">slot ${i + 1}${i >= CFG.QSIZE - 2 ? ' · leaving soon' : ''}</span></div>
         <button class="btn sm pri" data-act="refreshpick" data-i="${i}" data-tip="Discard ${esc(r.name)} and draw a new Tier-${r.tier} order in its place.">♻️ Replace</button></div>`; }).join('')}</div>
       <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-act="refreshskip" data-tip="Keep the board as it is (the refresh is lost).">Keep the board</button></div></div>`;
@@ -431,7 +438,7 @@ function previewHTML(id) {
   const c = base.combo;
   let evo = '';
   if (c && c.t === 'evo') { const e = R[c.to]; evo = `<div class="pv-sec">Evolves into</div><div class="pv-evo"><b>${esc(e.name)}</b> · $${e.money} · ⭐${e.vp}<br>${chain(e.chain)}</div>`; }
-  return `<div class="pv-band t${r.tier}"></div><div class="pv-body">
+  return `<div class="pv-band t${r.tier}"></div><div class="pv-body">${art(id, 'pv-art')}
     <div class="pv-meta">TIER ${r.tier}${base.bell ? ' · 🔔 DINNER' : ''}${r.evolved ? ' · EVOLVED' : ''}</div>
     <div class="pv-nm">${esc(r.name)}</div>
     <div class="tags">${r.tags.map(tag).join('')}</div>

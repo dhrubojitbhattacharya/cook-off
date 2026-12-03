@@ -229,6 +229,15 @@ table.sc tr.win td{background:#FFF1C9;font-weight:900}
 .cst.miss{background:#FDE7DF;border-color:var(--red-d);color:var(--red-d)}
 .cst.pending,.cst.off{background:#fff;color:var(--ink2);border-style:dashed}
 .pv .cst{font-size:12px;padding:3px 9px}
+/* card illustrations (round, transparent corners) */
+.art{display:block;border-radius:50%;background:#FDFBF5;box-shadow:0 0 0 2px #E6DFD0;user-select:none}
+.ord-art{width:64px;height:64px;align-self:center;margin:2px 0}
+.dish-art{width:40px;height:40px;flex:0 0 40px}
+.dish .hd{align-items:center}
+.plate-art{width:44px;height:44px;position:absolute;top:8px;right:8px}
+.plate .nm{padding-right:46px}
+.mi-art{width:40px;height:40px;flex:0 0 40px}
+.pv-art{width:112px;height:112px;align-self:center;margin:2px 0 4px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;background:var(--ink);color:#fff;padding:8px 14px;border-radius:99px;font-weight:700;z-index:60;max-width:92vw;text-align:center;box-shadow:0 3px 0 rgba(0,0,0,.3)}
 .thinking{display:inline-block;animation:pulse .6s infinite alternate}
 .muted{color:var(--ink2)}
