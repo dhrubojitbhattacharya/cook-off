@@ -174,14 +174,14 @@ function queueAdvance(G, times) { // conveyor: oldest card leaves the back; if i
   for (let i = 0; i < times; i++) {
     const gone = G.queue.pop();
     if (gone && R[gone.id].bell && !G.bellRung && bellLocked(G)) log(G, `${R[gone.id].name} aged off the queue (the bell can't ring in the first round).`, 'bell');
-    else if (gone && R[gone.id].bell && !G.bellRung) { G.bellRung = true; log(G, `🔔 The rush passed: ${R[gone.id].name} aged off the queue. The bell rings!`, 'bell'); }
+    else if (gone && R[gone.id].bell && !G.bellRung) { G.bellRung = true; G.bellBy = G.lastBell = { aged: true, dish: R[gone.id].name, round: G.round, shift: G.shift }; log(G, `🔔 The rush passed: ${R[gone.id].name} aged off the queue. The bell rings!`, 'bell'); }
     fillQueue(G);
   }
 }
 
 // ───────────────────────── shifts & turns
 function startShift(G) {
-  G.shift++; G.round = 1; G.bellRung = false;
+  G.shift++; G.round = 1; G.bellRung = false; G.bellBy = null;
   G.events = [];
   const n = G.shift >= 2 && G.rng() < 0.5 ? 2 : 1;
   for (let i = 0; i < n; i++) {
@@ -416,7 +416,7 @@ function serve(G, p, dishUid, src, idx) {
   if (form.tags.includes('COLD')) claimEvent(G, p, 'blogger');
   claimEvent(G, p, 'caterer');
   if (rec.bell && !G.bellRung && bellLocked(G)) log(G, `🔕 ${p.name} serves a Dinner, but the bell can't ring in the first round.`, 'bell', p.id);
-  else if (rec.bell && !G.bellRung) { G.bellRung = true; log(G, `🔔 ${p.name} serves a Dinner — the bell rings! The Shift ends after this round.`, 'bell', p.id); }
+  else if (rec.bell && !G.bellRung) { G.bellRung = true; G.bellBy = G.lastBell = { pid: p.id, dish: dish.name, round: G.round, shift: G.shift }; log(G, `🔔 ${p.name} serves a Dinner — the bell rings! The Shift ends after this round.`, 'bell', p.id); }
   return { ok: true, money, vp, notes };
 }
 
