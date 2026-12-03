@@ -67,7 +67,7 @@ function comboText(c, rec) {
   if (c.t === 'tempo') return TEMPO_TEXT[c.fx] || '';
   return '';
 }
-const TEMPO_TEXT = { extra: 'Tempo: +1 Cook action next turn.', action: 'Tempo: +1 Cook action this turn.', slot: 'Tempo: +1 personal-queue slot next Shift.', claim2: 'Tempo: reserve a second order this turn.' };
+const TEMPO_TEXT = { extra: 'Tempo: +1 Cook action next turn.', action: 'Tempo: +1 Cook action this turn.', slot: 'Tempo: +1 personal-queue slot next Shift.', claim2: 'Tempo: reserve a second order this turn.', board: 'Tempo: refresh the whole order board.' };
 // Where a player stands on a recipe's combo, mirroring serve(). Pure; for display.
 // state: 'done' (claimed / upgraded / maxed), 'active' (pays on the next serve), 'ready' (condition met,
 // fires on the next serve), 'pending' (condition not met yet), 'always' (Tempo), 'off' (no combo applies).
@@ -85,7 +85,7 @@ function comboStatus(G, p, baseId) {
   }
   if (p.evolved[baseId]) return { state: 'off', text: 'No combo on your upgraded version' };
   if (c.t === 'one') {
-    const gain = [c.money ? '$' + c.money : '', c.vp ? '+' + c.vp + ' VP' : '', c.free ? `${c.free.n} free ${c.free.ing}` : ''].filter(Boolean).join(' + ') || 'its effect';
+    const gain = [c.money ? '$' + c.money : '', c.vp ? '+' + c.vp + ' VP' : '', c.free ? `${c.free.n} free ${c.free.ing}` : '', c.refresh ? 'an order refresh' : ''].filter(Boolean).join(' + ') || 'its effect';
     if (p.once[baseId]) return Object.assign({ state: 'done', text: `Claimed (${gain})` }, miss);
     if (!c.cond) return Object.assign({ state: 'ready', text: `${gain} on your next serve` }, miss);
     const min = c.min || 1;
@@ -132,7 +132,7 @@ function newGame(opts) {
     total: 4, pendingHire: 0, pendingCooks: 0, pendingMarkets: 0, workers: { cooks: CFG.START_COOKS, markets: CFG.START_MARKETERS },
     st: { prep: 1, heat: 1, pass: 1, oven: 0, cold: 0 }, fridge: false, freezer: false,
     dishes: [], ready: [], pq: [], served: {}, servedList: [], once: {}, evolved: {}, spoiled: 0, delivered: 0, unpaid: 0, income: 0,
-    actionsLeft: 0, used: {}, claimed: false, extraClaims: 0, tokens: [], extraNext: 0, slotNext: 0, slotBonus: 0, shiftDeliveries: 0, claims: [], sigDone: null,
+    actionsLeft: 0, used: {}, claimed: false, extraClaims: 0, tokens: [], refreshes: 0, extraNext: 0, slotNext: 0, slotBonus: 0, shiftDeliveries: 0, claims: [], sigDone: null,
   }));
   G.first = opts.first || 0;
   G.sigs = shuffle(G, SIGS.slice()).slice(0, G.players.length + 1).map(s => Object.assign({}, s, { claimedBy: null }));
@@ -169,6 +169,22 @@ function fillQueue(G) {
   }
 }
 function queueRemove(G, idx) { G.queue.splice(idx, 1); fillQueue(G); }
+// Refresh: replace one public order in place with a new card of the same tier (a removed Dinner doesn't ring the bell)
+function refreshOrder(G, p, qi) {
+  if (G.phase !== 'turn' || cur(G) !== p) return 'Not your turn';
+  if (!(p.refreshes > 0)) return 'No order refresh available';
+  const old = G.queue[qi]; if (!old) return 'No such order';
+  G.queue[qi] = drawCard(G, R[old.id].tier); p.refreshes--;
+  fillQueue(G); // keeps the "at least one Dinner" guarantee
+  log(G, `♻️ ${p.name} refreshes ${R[old.id].name} → ${R[G.queue[qi].id].name}.`, 'order', p.id);
+  return null;
+}
+function skipRefresh(G, p) { p.refreshes = 0; }
+// Refresh the whole board: every public order is replaced
+function refreshBoard(G, p) {
+  G.queue = []; fillQueue(G);
+  log(G, `♻️ ${p.name} refreshes the whole order board.`, 'order', p.id);
+}
 function bellLocked(G) { return G.shift === 1 && G.round === 1; } // nobody rings the bell on their very first turn
 function queueAdvance(G, times) { // conveyor: oldest card leaves the back; if it's a Dinner the rush passes and the bell rings
   for (let i = 0; i < times; i++) {
@@ -205,7 +221,8 @@ function cur(G) { return G.players[G.order[G.turnPos]]; }
 function beginTurn(G) {
   const p = cur(G);
   G.turnNo++;
-  p.used = {}; p.claimed = false; p.extraClaims = 0; p.actionsLeft = p.workers.cooks + p.extraNext; p.extraNext = 0;
+  // (an unused order refresh is lost at the end of the turn)
+  p.used = {}; p.claimed = false; p.extraClaims = 0; p.refreshes = 0; p.actionsLeft = p.workers.cooks + p.extraNext; p.extraNext = 0;
   // 01 Age your prep
   const amt = G.fx.heatwave ? 2 : 1;
   for (const d of p.dishes) for (const s of d.steps) {
@@ -402,6 +419,7 @@ function serve(G, p, dishUid, src, idx) {
     if (c.t === 'one' && !p.once[rec.id] && (!c.cond || (before[c.cond] || 0) >= (c.min || 1))) {
       p.once[rec.id] = true; p.money += c.money; p.comboVP += c.vp;
       if (c.money || c.vp) notes.push(`Combo: ${c.money ? '+$' + c.money : '+' + c.vp + ' VP'}`);
+      if (c.refresh) { p.refreshes += c.refresh; notes.push('Refresh one public order'); }
       if (c.free) { for (let i = 0; i < c.free.n; i++) p.tokens.push({ ing: c.free.ing, dinner: c.free.dinner }); notes.push(`+${c.free.n} free ${c.free.ing}${c.free.dinner ? ' for your next Dinner' : ''}`); }
     }
     if (c.t === 'scale') { const b = Math.min(c.max, Math.floor((p.served[c.tag] || 0) / c.per)); if (b > 0) { if (c.unit === 'money') { p.money += b; notes.push(`Combo: +$${b}`); } else { p.comboVP += b; notes.push(`Combo: +${b} VP`); } } }
@@ -409,6 +427,7 @@ function serve(G, p, dishUid, src, idx) {
       if (c.fx === 'extra') { p.extraNext++; notes.push('Tempo: +1 action next turn'); }
       else if (c.fx === 'action') { p.actionsLeft++; notes.push('Tempo: +1 Cook action now'); }
       else if (c.fx === 'claim2') { p.extraClaims++; notes.push('Tempo: reserve a second order this turn'); }
+      else if (c.fx === 'board') { refreshBoard(G, p); notes.push('Tempo: the whole board is refreshed'); }
       else { p.slotNext++; notes.push('Tempo: +1 queue slot next Shift'); }
     }
   }
@@ -496,6 +515,17 @@ function aiStep(G, p) {
     });
     if (pick && !(G.players.length > 1 && pick.v < 8)) { if (!reserve(G, p, pick.i)) return 'reserve'; }
   }
+  // 2a. a pending order refresh: replace the public order this chef values least
+  if (p.refreshes > 0) {
+    let worst = -1, wv = Infinity;
+    G.queue.forEach((c, i) => {
+      const f = formOf(p, c.id), mine = p.dishes.some(d => d.base === c.id) || p.ready.some(d => d.base === c.id);
+      const v = mine ? 1e6 : (canCookChain(p, f) ? f.money + 1.3 * f.vp : 0) + (R[c.id].bell ? 0.5 : 0);
+      if (v < wv) { wv = v; worst = i; }
+    });
+    if (worst >= 0 && !refreshOrder(G, p, worst)) return 'refresh';
+    p.refreshes = 0;
+  }
   // 2b. free: thaw frozen parts of any dish that is one step from done, so it can be finished
   for (const d of p.dishes) if (remainingSteps(d) === 1) for (let i = 0; i < d.steps.length; i++) { const c = d.steps[i].comp; if (c && c.store === 'freezer') { thaw(G, p, d, i); return 'store'; } }
   // 3. candidate actions that use a Cook
@@ -576,6 +606,6 @@ function aiStep(G, p) {
 }
 
 root.CO = { CFG, R, BASE, SIGS, EVENTS, CODE, SNAME, SICON, ING, newGame, cur, beginTurn, endTurn, checkCook, cook, newDish, abandonDish, storeComp, thaw,
-  buildInfo, build, reserve, serve, canServe, sigStatus, startSig, score, aiStep, comboText, comboStatus, stepLabel, depth, wip, stored, formOf, needLevel, canCookChain, cap, shelfFor, endGame, bellLocked, maxDishes };
+  buildInfo, build, reserve, serve, canServe, sigStatus, startSig, score, aiStep, comboText, comboStatus, stepLabel, depth, wip, stored, formOf, needLevel, canCookChain, cap, shelfFor, endGame, bellLocked, maxDishes, refreshOrder, skipRefresh };
 if (typeof module !== 'undefined') module.exports = root.CO;
 })(typeof window !== 'undefined' ? window : globalThis);

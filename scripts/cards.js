@@ -67,7 +67,9 @@ function parseCombo(row, base) {
     m = text.match(/gain (?:[^$]*?)\$(\d+)/i);
     let rest = text.replace(/^When served, /i, '').replace(/gain \$\d+ and /i, '').replace(/ and \$\d+/i, '').replace(/\.$/, '').trim();
     if (/^\d/.test(rest)) rest = 'gain ' + rest;
-    if (m) return { combo: { t: 'one', cond: null, min: 0, money: +m[1], vp: 0, missing: rest } };
+    const refresh = /refresh (?:one|a) public Order/i.test(text) ? 1 : 0;
+    if (refresh) rest = rest.replace(/,?\s*(?:and )?refresh (?:one|a) public Order/i, '').trim();
+    if (m) return { combo: Object.assign({ t: 'one', cond: null, min: 0, money: +m[1], vp: 0 }, refresh ? { refresh } : {}, rest ? { missing: rest } : {}) };
     return { combo: { t: 'text', kind: type, missing: text } };
   }
   if (type === 'SCALING') {
@@ -82,10 +84,10 @@ function parseCombo(row, base) {
     if (/extra Cook action this turn/i.test(text)) fx.push('action');
     if (/4th (?:personal-)?queue slot/i.test(text)) fx.push('slot');
     if (/claim 2 Orders this turn/i.test(text)) fx.push('claim2');
+    if (/refresh the entire public board/i.test(text)) fx.push('board');
     let missing = '';
     if (/peek/i.test(text)) missing = (text.match(/peek[^.]*/i) || [''])[0];
     if (/discard/i.test(text)) missing = 'take a Recipe from the discard';
-    if (/refresh the entire public board/i.test(text)) missing = 'refresh the whole board';
     if (!fx.length) return { combo: { t: 'text', kind: type, missing: text } };
     return { combo: Object.assign({ t: 'tempo', fx: fx[0] }, missing ? { missing } : {}) };
   }
