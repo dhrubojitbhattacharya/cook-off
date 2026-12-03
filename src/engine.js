@@ -547,8 +547,16 @@ function aiTargetSig(G, p) {
 }
 function hypotheticalOk(G, p, base) { const d = newDish(G, p, base); return checkCook(G, p, d, true); }
 
+// AI options, all on by default. Tested head-to-head against the previous AI (2,000–3,000 games per matchup):
+//  store   — buy a Freezer early and keep at-risk components in cold storage, everything at a Shift's last round
+//  endgame — in the game's final round, only start dishes that can be finished this turn
+// Also tried and dropped: an early Oven/Cold push for Tier-3 dishes, and hiring up to 3 Marketers (no gain).
+const AI_DEFAULT = { store: true, endgame: true };
 function aiStep(G, p) {
   if (G.phase !== 'turn' || cur(G) !== p) return null;
+  const O = Object.assign({}, AI_DEFAULT, p.aiOpts || {});
+  const lastRound = G.bellRung && G.round >= G.minRounds; // this Shift ends when the round finishes
+  const finalRound = lastRound && G.shift >= CFG.MAX_SHIFTS; // ...and the game with it
   // 1. serve whatever we can
   let bestServe = null;
   for (const d of p.ready) { const o = bestOrderFor(G, p, d.base); if (o && (!bestServe || o.v > bestServe.o.v)) bestServe = { d, o }; }
@@ -628,6 +636,7 @@ function aiStep(G, p) {
     const extra = f.chain.filter(c => c[0] === '+').length;
     const stationLoad = {}; f.chain.forEach(code => { if (code[0] !== '+') { const s = CODE[code]; stationLoad[s] = (stationLoad[s] || 0) + 1; } });
     if (Object.entries(stationLoad).some(([s, n]) => n > p.st[s] * 2)) continue; // would take >2 turns on station capacity
+    if (O.endgame && finalRound && steps > 1) continue; // it would be left unfinished at the end (−1 VP per component)
     const sc = o.v - 0.8 * steps - extra + (steps <= p.actionsLeft ? 2 : 0) + (f.combo && f.combo.t === 'evo' && !p.evolved[base] ? 1.5 : 0) + (f.combo && f.combo.t === 'tempo' ? 2 : 0);
     if (sc > 1) cands.push({ sc, act: () => cook(G, p, newDish(G, p, base)) });
   }
@@ -652,8 +661,8 @@ function aiStep(G, p) {
   if (p.st.pass < 2) tryBuild('pass', p.st.heat >= 2 ? 8 : 6.5);
   if (p.st.oven < 1 && (p.st.heat >= 2 || G.shift >= 2)) tryBuild('oven', 6);
   if (p.st.cold < 1 && econ) tryBuild('cold', 4.5);
-  if (!p.fridge && G.shift >= 2 && econ) tryBuild('fridge', 5.5);
-  if (!p.freezer && G.shift >= 2 && econ) tryBuild('freezer', 5);
+  if (O.store) { if (!p.freezer && (G.shift >= 2 || p.st.heat >= 2)) tryBuild('freezer', 7.2); if (!p.fridge && p.freezer && G.shift >= 2) tryBuild('fridge', 6); }
+  else { if (!p.fridge && G.shift >= 2 && econ) tryBuild('fridge', 5.5); if (!p.freezer && G.shift >= 2 && econ) tryBuild('freezer', 5); }
   // Hire Cooks up to the staff cap whenever $4 stays in hand: each Cook is another action and another dish slot.
   // (Beat 'second Marketer first' 56-44 and the old policy 59-41 in 2-player simulations.)
   { const b = buildInfo(p, 'hireCook'); if (b.ok && money >= b.cost + 4) tryBuild('hireCook', 8); }
@@ -666,7 +675,16 @@ function aiStep(G, p) {
     if (ds.length && cook(G, p, ds[0], true).ok) return 'token';
   }
   // 4. free housekeeping: put expiring components in the fridge
-  for (const where of ['fridge', 'freezer']) {
+  if (O.store) {
+    // store the components most at risk: lowest freshness first; at a Shift's last round everything is at risk (Cleanup ages it too)
+    const risk = [];
+    for (const d of p.dishes) d.steps.forEach((st, i) => { const c = st.comp; if (c && !c.store && !c.bake && remainingSteps(d) > 0 && (lastRound || c.fresh <= 2)) risk.push({ d, i, f: c.fresh - (d.sig ? 1 : 0) }); });
+    risk.sort((a, b) => a.f - b.f);
+    for (const r of risk) for (const where of ['freezer', 'fridge']) {
+      if (!p[where] || stored(p, where) >= (where === 'fridge' ? CFG.FRIDGE_SLOTS : CFG.FREEZER_SLOTS)) continue;
+      if (!storeComp(G, p, r.d, r.i, where)) return 'store';
+    }
+  } else for (const where of ['fridge', 'freezer']) {
     if (!p[where] || stored(p, where) >= (where === 'fridge' ? CFG.FRIDGE_SLOTS : CFG.FREEZER_SLOTS)) continue;
     for (const d of p.dishes) for (let i = 0; i < d.steps.length; i++) { const c = d.steps[i].comp; if (c && !c.store && !c.bake && c.fresh <= (d.sig ? 2 : 1) && remainingSteps(d) > 1) { if (!storeComp(G, p, d, i, where)) return 'store'; } }
   }
@@ -674,6 +692,6 @@ function aiStep(G, p) {
 }
 
 root.CO = { CFG, R, BASE, SIGS, EVENTS, CODE, SNAME, SICON, ING, newGame, cur, beginTurn, endTurn, checkCook, cook, newDish, abandonDish, storeComp, thaw,
-  buildInfo, build, reserve, serve, canServe, sigStatus, startSig, score, aiStep, comboText, comboStatus, stepLabel, depth, wip, stored, formOf, needLevel, canCookChain, cap, shelfFor, endGame, bellLocked, maxDishes, refreshOrder, skipRefresh, deckTop, resolvePeek, drawForPlace, placeDrawn, takeFromDiscard, skipPending };
+  AI_DEFAULT, buildInfo, build, reserve, serve, canServe, sigStatus, startSig, score, aiStep, comboText, comboStatus, stepLabel, depth, wip, stored, formOf, needLevel, canCookChain, cap, shelfFor, endGame, bellLocked, maxDishes, refreshOrder, skipRefresh, deckTop, resolvePeek, drawForPlace, placeDrawn, takeFromDiscard, skipPending };
 if (typeof module !== 'undefined') module.exports = root.CO;
 })(typeof window !== 'undefined' ? window : globalThis);
