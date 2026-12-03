@@ -77,7 +77,7 @@ function dishHTML(d) {
     if (i === nextIdx) {
       const chk = CO.checkCook(G, me, d, false);
       const why = !myTurn ? 'Not your turn' : (chk.ok ? '' : chk.reason);
-      return `<div class="step next"><span>${ic}</span><span class="lbl">${esc(lbl)}</span><button class="btn sm ${why ? 'dis' : 'pri'}" data-act="cook" data-d="${d.uid}" data-why="${esc(why)}" data-tip="Spend 1 Cook action on the ${esc(lbl)} step${chk.token != null ? ' (paid with your free ' + esc(me.tokens[chk.token].ing) + ' token)' : chk.cost ? ' (the extra ingredient costs $' + chk.cost + ')' : ''}.">Cook${chk.token != null ? ' 🎟️' : chk.cost ? ' $' + chk.cost : ''}</button></div>`;
+      return `<div class="step next"><span>${ic}</span><span class="lbl">${esc(lbl)}</span><button class="btn sm ${why ? 'dis' : 'pri'}" data-act="cook" data-d="${d.uid}" data-why="${esc(why)}" data-tip="Spend 1 Cook action on the ${esc(lbl)} step${chk.cost ? ' (the extra ingredient costs $' + chk.cost + ')' : ''}.">Cook${chk.cost ? ' $' + chk.cost : ''}</button>${tokenBtn(d, false)}</div>`;
     }
     return `<div class="step"><span>${ic}</span><span class="lbl">${esc(lbl)}</span></div>`;
   }).join('');
@@ -180,11 +180,16 @@ function bellBanner() {
   return `<div class="bellbar" role="status"><span class="bellicon">🔔</span><div><b>${G.round < G.minRounds ? 'Dinner bell rung' : 'Last round!'}</b> The Shift ends when this round finishes.${slow}
     <small>${who} Still to play this round: ${left.length ? left.map(esc).join(', ') : 'none'}.</small></div></div>`;
 }
+// "🎟️ Free" button: do this dish's next step with a token instead of a Cook action
+function tokenBtn(d, isNew) {
+  const me = H(); if (!me.tokens.length) return '';
+  const myTurn = G.phase === 'turn' && CO.cur(G) === me;
+  const chk = CO.checkCook(G, me, d, isNew, true), why = !myTurn ? 'Not your turn' : (chk.ok ? '' : chk.reason);
+  return `<button class="btn sm ${why ? 'dis' : 'sage'}" data-act="${isNew ? 'newdishtoken' : 'cooktoken'}" ${isNew ? `data-b="${d.base}"` : `data-d="${d.uid}"`} data-why="${esc(why)}" data-tip="Use a 🎟️ token instead of a Cook action: this step is done for free (no Cook, no station slot, no ingredient cost). Still counts as this dish's cook this turn.">🎟️ Free</button>`;
+}
 function tokenPill(p) {
   if (!p.tokens.length) return '';
-  const groups = {}; p.tokens.forEach(t => { const k = t.ing + (t.dinner ? ' (Dinner)' : ''); groups[k] = (groups[k] || 0) + 1; });
-  const txt = Object.entries(groups).map(([k, n]) => `${n} ${k}`).join(', ');
-  return `<span class="pill" data-tip="Free-ingredient tokens: each pays for a matching extra-ingredient step (e.g. +Dairy). '(Dinner)' tokens only work on a Dinner 🔔 dish.">🎟️ ${esc(txt)}</span>`;
+  return `<span class="pill" data-tip="Free-step tokens: each one does the next step of any dish you choose instead of a Cook action (use the 🎟️ Free button on a dish).">🎟️ ${p.tokens.length} free step${p.tokens.length === 1 ? '' : 's'}</span>`;
 }
 
 // ───────── main render
@@ -279,7 +284,7 @@ function renderModal() {
         <div class="tags">${f.tags.map(tag).join('')}</div>${chain(f.chain)}<div><b>$${f.money} · ⭐${f.vp}</b></div>
         <div class="muted" style="font-size:10px">${esc(CO.comboText(R[base].combo, R[base]))}</div>${comboChip(base)}
         ${chk.ok ? '' : `<div class="why">${esc(chk.reason)}</div>`}
-        <button class="btn sm ${chk.ok ? 'pri' : 'dis'}" data-act="newdish" data-b="${base}" data-why="${esc(chk.reason || '')}" data-tip="Start ${esc(f.name)}: cook its first step (1 Cook action).">Cook first step</button></div>`; };
+        <button class="btn sm ${chk.ok ? 'pri' : 'dis'}" data-act="newdish" data-b="${base}" data-why="${esc(chk.reason || '')}" data-tip="Start ${esc(f.name)}: cook its first step (1 Cook action).">Cook first step</button>${tokenBtn(CO.newDish(G, me, base), true)}</div>`; };
     const group = (title, note, list) => list.length ? `<h3 class="mgrp">${title} <span class="count">${list.length}</span><span class="muted">${note}</span></h3><div class="menu">${list.sort(order).map(card).join('')}</div>` : '';
     const rq = items.filter(i => i.src === 'pq'), qq = items.filter(i => i.src === 'queue'), nn = items.filter(i => i.src === 'none');
     h = `<div class="card wide"><div class="row" style="justify-content:space-between"><h2>Start a dish</h2><button class="btn sm" data-act="close">Close</button></div>
@@ -297,7 +302,7 @@ function renderModal() {
       <li><b>Starting a dish:</b> you may only start a dish that matches one of your reserved orders or an order in the shared queue.</li>
       <li><b>Marketers</b> reserve one order per turn into your safe queue and let you serve walk-in orders from the shared queue.</li>
       <li><b>Serve</b> a plated dish to a matching order for money + VP. Combos fire off your Served Log.</li>
-      <li><b>Ingredients</b> are free, except extra "＋Dairy / ＋Meat…" steps which cost $1. Some combos give 🎟️ free-ingredient tokens that pay for a matching extra step; "next Dinner" tokens only work on a Dinner 🔔 dish.</li></ul>
+      <li><b>Ingredients</b> are free, except extra "＋Dairy / ＋Meat…" steps which cost $1. Some combos give 🎟️ free-step tokens ("free Dairy next Dinner"…): a token does the next step of any dish you choose instead of a Cook action.</li></ul>
       <h3>Shifts &amp; the bell</h3><ul><li>Serving a <b>Dinner 🔔</b> rings the bell. The Shift ends when the current round finishes. If a Dinner reaches the end of the queue it auto-rings.</li>
       <li><b>Cleanup:</b> extra spoilage, collect income (+$${CFG.INCOME_PER_SERVE} per Shift for every dish you've served so far), pay wages, queue refresh, new hires join, first player rotates.</li>
       <li>The bell can't ring in the game's first round, so everyone gets a first turn.</li></ul>
@@ -514,6 +519,8 @@ document.addEventListener('click', e => {
   switch (a) {
     case 'menu': ui.modal = 'menu'; renderModal(); return;
     case 'newdish': { const d = CO.newDish(G, me, t.dataset.b); const r = CO.cook(G, me, d); if (!r.ok) { err(r.reason); return; } ui.modal = null; flow(); return; }
+    case 'newdishtoken': { const d = CO.newDish(G, me, t.dataset.b); const r = CO.cook(G, me, d, true); if (!r.ok) { err(r.reason); return; } ui.modal = null; flow(); return; }
+    case 'cooktoken': { const d = me.dishes.find(x => x.uid == t.dataset.d); const r = CO.cook(G, me, d, true); if (!r.ok) err(r.reason); flow(); return; }
     case 'cook': { const d = me.dishes.find(x => x.uid == t.dataset.d); const r = CO.cook(G, me, d); if (!r.ok) err(r.reason); flow(); if (G.over) return; return; }
     case 'build': err(CO.build(G, me, t.dataset.t)); flow(); return;
     case 'store': { const d = me.dishes.find(x => x.uid == t.dataset.d); const w = t.dataset.w; err(CO.storeComp(G, me, d, +t.dataset.i, w === 'out' ? null : w)); flow(); return; }

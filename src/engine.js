@@ -259,13 +259,14 @@ function newDish(G, p, base) {
   return { uid: G.uid++, rid: f.id, base: f.base, name: f.name, tier: f.tier, tags: f.tags, sig: false, steps: f.chain.map(code => ({ code, comp: null })) };
 }
 // A free-ingredient token pays for a matching '+Ingredient' step; 'next Dinner' tokens only on a Dinner 🔔 dish.
-function tokenFor(p, dish, ing) { return p.tokens.findIndex(t => t.ing === ing && (!t.dinner || (!dish.sig && R[dish.base] && R[dish.base].bell))); }
-function checkCook(G, p, dish, isNew) {
+// A 🎟️ token completes one step of any dish instead of a Cook action: no action, no station slot, no ingredient $.
+// It still needs the station built to the card's gate and still counts as that dish's one cook this turn.
+function checkCook(G, p, dish, isNew, useToken) {
   const no = reason => ({ ok: false, reason });
   if (G.phase !== 'turn' || cur(G) !== p) return no('Not your turn');
   const idx = dish.steps.findIndex(s => !s.comp);
   if (idx < 0) return no('Dish is complete');
-  if (p.actionsLeft <= 0) return no('No Cook actions left');
+  if (useToken ? !p.tokens.length : p.actionsLeft <= 0) return no(useToken ? 'No free-step tokens' : 'No Cook actions left');
   if (!isNew && dish.workedTurn === G.turnNo) return no('Already worked on this turn (one cook per dish per turn)');
   if (isNew && p.dishes.length >= maxDishes(p)) return no(`Max ${maxDishes(p)} dishes in progress (one per Cook)`);
   // Rule: a new dish must match one of your reserved orders or an order in the shared queue (display).
@@ -274,8 +275,7 @@ function checkCook(G, p, dish, isNew) {
   if (idx > 0 && dish.steps[idx - 1].comp.bake) return no('Still baking — ready next turn');
   if (idx === dish.steps.length - 1 && dish.steps.some(s => s.comp && s.comp.store === 'freezer')) return no('Thaw frozen components first');
   if (code[0] === '+') {
-    const ti = tokenFor(p, dish, code.slice(1));
-    if (ti >= 0) return { ok: true, idx, code, cost: 0, st: null, token: ti };
+    if (useToken) return { ok: true, idx, code, cost: 0, st: null, token: true };
     const cost = G.fx.farmers ? 0 : 1;
     if (p.money < cost) return no('Need $1 for the ingredient');
     return { ok: true, idx, code, cost, st: null };
@@ -283,15 +283,16 @@ function checkCook(G, p, dish, isNew) {
   const st = CODE[code], lvl = p.st[st];
   if (lvl < 1) return no(`Build the ${SNAME[st]} station first`);
   if (!dish.sig) { const need = needLevel(R[dish.rid], st); if (lvl < need) return no(`Needs ${SNAME[st]} level ${need}`); }
+  if (useToken) return { ok: true, idx, code, cost: 0, st: null, token: true };
   if ((p.used[st] || 0) >= lvl) return no(`${SNAME[st]} is busy (level ${lvl} = ${lvl} cook${lvl > 1 ? 's' : ''}/turn)`);
   return { ok: true, idx, code, cost: 0, st };
 }
-function cook(G, p, dish) {
+function cook(G, p, dish, useToken) {
   const isNew = !p.dishes.includes(dish);
-  const c = checkCook(G, p, dish, isNew);
+  const c = checkCook(G, p, dish, isNew, useToken);
   if (!c.ok) return c;
-  p.actionsLeft--; if (c.st) p.used[c.st] = (p.used[c.st] || 0) + 1;
-  if (c.token != null) { const t = p.tokens.splice(c.token, 1)[0]; log(G, `🎟️ ${p.name} uses a free ${t.ing} on ${dish.name}.`, 'good', p.id); }
+  if (c.token) { const t = p.tokens.shift(); log(G, `🎟️ ${p.name} uses a free ${t.ing} token: ${stepLabel(c.code)} for ${dish.name} done without a Cook.`, 'good', p.id); }
+  else { p.actionsLeft--; if (c.st) p.used[c.st] = (p.used[c.st] || 0) + 1; }
   p.money -= c.cost; dish.workedTurn = G.turnNo;
   const sh = shelfFor(dish, c.code);
   dish.steps[c.idx].comp = { fresh: sh, max: sh, store: null, bake: c.code === 'O', tick: 0 };
@@ -562,6 +563,10 @@ function aiStep(G, p) {
   if (econ && G.shift >= 3) { if (p.st.heat < 3) tryBuild('heat', 4); if (p.st.oven >= 1 && p.st.oven < 2) tryBuild('oven', 3.5); }
   cands.sort((a, b) => b.sc - a.sc);
   for (const c of cands) { if (c.sc <= 0) break; const r = c.act(); if (r && r.ok) return 'act'; }
+  if (p.tokens.length && p.actionsLeft <= 0) {
+    const ds = p.dishes.filter(d => checkCook(G, p, d, false, true).ok).sort((a, b) => (b.sig - a.sig) || (remainingSteps(a) - remainingSteps(b)));
+    if (ds.length && cook(G, p, ds[0], true).ok) return 'token';
+  }
   // 4. free housekeeping: put expiring components in the fridge
   for (const where of ['fridge', 'freezer']) {
     if (!p[where] || stored(p, where) >= (where === 'fridge' ? CFG.FRIDGE_SLOTS : CFG.FREEZER_SLOTS)) continue;
@@ -571,6 +576,6 @@ function aiStep(G, p) {
 }
 
 root.CO = { CFG, R, BASE, SIGS, EVENTS, CODE, SNAME, SICON, ING, newGame, cur, beginTurn, endTurn, checkCook, cook, newDish, abandonDish, storeComp, thaw,
-  buildInfo, build, reserve, serve, canServe, sigStatus, startSig, score, aiStep, comboText, comboStatus, stepLabel, depth, wip, stored, formOf, needLevel, canCookChain, cap, shelfFor, endGame, bellLocked, tokenFor, maxDishes };
+  buildInfo, build, reserve, serve, canServe, sigStatus, startSig, score, aiStep, comboText, comboStatus, stepLabel, depth, wip, stored, formOf, needLevel, canCookChain, cap, shelfFor, endGame, bellLocked, maxDishes };
 if (typeof module !== 'undefined') module.exports = root.CO;
 })(typeof window !== 'undefined' ? window : globalThis);
