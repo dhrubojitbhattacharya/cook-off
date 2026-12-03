@@ -67,7 +67,7 @@ function comboText(c, rec) {
   if (c.t === 'tempo') return TEMPO_TEXT[c.fx] || '';
   return '';
 }
-const TEMPO_TEXT = { extra: 'Tempo: +1 Cook action next turn.', action: 'Tempo: +1 Cook action this turn.', slot: 'Tempo: +1 personal-queue slot next Shift.', claim2: 'Tempo: reserve a second order this turn.', board: 'Tempo: refresh the whole order board.' };
+const TEMPO_TEXT = { extra: 'Tempo: +1 Cook action next turn.', action: 'Tempo: +1 Cook action this turn.', slot: 'Tempo: +1 personal-queue slot next Shift.', claim2: 'Tempo: reserve a second order this turn.', board: 'Tempo: refresh the whole order board.', peek: 'Tempo: peek at the top order cards and reorder them.', discard: 'Tempo: take a recipe from the discard.' };
 // Where a player stands on a recipe's combo, mirroring serve(). Pure; for display.
 // state: 'done' (claimed / upgraded / maxed), 'active' (pays on the next serve), 'ready' (condition met,
 // fires on the next serve), 'pending' (condition not met yet), 'always' (Tempo), 'off' (no combo applies).
@@ -85,7 +85,7 @@ function comboStatus(G, p, baseId) {
   }
   if (p.evolved[baseId]) return { state: 'off', text: 'No combo on your upgraded version' };
   if (c.t === 'one') {
-    const gain = [c.money ? '$' + c.money : '', c.vp ? '+' + c.vp + ' VP' : '', c.free ? `${c.free.n} free ${c.free.ing}` : '', c.refresh ? 'an order refresh' : ''].filter(Boolean).join(' + ') || 'its effect';
+    const gain = [c.money ? '$' + c.money : '', c.vp ? '+' + c.vp + ' VP' : '', c.free ? `${c.free.n} free ${c.free.ing}` : '', c.refresh ? 'an order refresh' : '', c.draw ? 'a card draw' : ''].filter(Boolean).join(' + ') || 'its effect';
     if (p.once[baseId]) return Object.assign({ state: 'done', text: `Claimed (${gain})` }, miss);
     if (!c.cond) return Object.assign({ state: 'ready', text: `${gain} on your next serve` }, miss);
     const min = c.min || 1;
@@ -126,13 +126,13 @@ function shelfFor(dish, code) {
 // ───────────────────────── setup
 function newGame(opts) {
   const G = { rng: opts.seed != null ? mulberry(opts.seed) : Math.random, players: [], shift: 0, round: 1, turnPos: 0, order: [], first: 0,
-    queue: [], piles: { 1: [], 2: [], 3: [] }, events: [], evPile: [], fx: {}, sigs: [], bellRung: false, over: false, phase: 'turn', turnNo: 0, log: [], uid: 1, result: null, minRounds: 1 };
+    queue: [], piles: { 1: [], 2: [], 3: [] }, discard: [], events: [], evPile: [], fx: {}, sigs: [], bellRung: false, over: false, phase: 'turn', turnNo: 0, log: [], uid: 1, result: null, minRounds: 1 };
   opts.players.forEach((pl, i) => G.players.push({
     id: i, name: pl.name, ai: !!pl.ai, money: CFG.START_MONEY, orderVP: 0, comboVP: 0, eventVP: 0, sigVP: 0,
     total: 4, pendingHire: 0, pendingCooks: 0, pendingMarkets: 0, workers: { cooks: CFG.START_COOKS, markets: CFG.START_MARKETERS },
     st: { prep: 1, heat: 1, pass: 1, oven: 0, cold: 0 }, fridge: false, freezer: false,
     dishes: [], ready: [], pq: [], served: {}, servedList: [], once: {}, evolved: {}, spoiled: 0, delivered: 0, unpaid: 0, income: 0,
-    actionsLeft: 0, used: {}, claimed: false, extraClaims: 0, tokens: [], refreshes: 0, extraNext: 0, slotNext: 0, slotBonus: 0, shiftDeliveries: 0, claims: [], sigDone: null,
+    actionsLeft: 0, used: {}, claimed: false, extraClaims: 0, tokens: [], refreshes: 0, pending: [], drawn: null, extraNext: 0, slotNext: 0, slotBonus: 0, shiftDeliveries: 0, claims: [], sigDone: null,
   }));
   G.first = opts.first || 0;
   G.sigs = shuffle(G, SIGS.slice()).slice(0, G.players.length + 1).map(s => Object.assign({}, s, { claimedBy: null }));
@@ -174,7 +174,7 @@ function refreshOrder(G, p, qi) {
   if (G.phase !== 'turn' || cur(G) !== p) return 'Not your turn';
   if (!(p.refreshes > 0)) return 'No order refresh available';
   const old = G.queue[qi]; if (!old) return 'No such order';
-  G.queue[qi] = drawCard(G, R[old.id].tier); p.refreshes--;
+  G.discard.push(old); G.queue[qi] = drawCard(G, R[old.id].tier); p.refreshes--;
   fillQueue(G); // keeps the "at least one Dinner" guarantee
   log(G, `♻️ ${p.name} refreshes ${R[old.id].name} → ${R[G.queue[qi].id].name}.`, 'order', p.id);
   return null;
@@ -182,13 +182,59 @@ function refreshOrder(G, p, qi) {
 function skipRefresh(G, p) { p.refreshes = 0; }
 // Refresh the whole board: every public order is replaced
 function refreshBoard(G, p) {
-  G.queue = []; fillQueue(G);
+  G.discard.push(...G.queue); G.queue = []; fillQueue(G);
   log(G, `♻️ ${p.name} refreshes the whole order board.`, 'order', p.id);
 }
+// ───────── deck & discard effects
+// The order deck is three piles (one per tier); the top of a pile is its last element.
+function ensurePile(G, tier, n) { // top up from below so the top cards stay put
+  while (G.piles[tier].length < n) { const a = []; for (const id of BASE) if (R[id].tier === tier) for (let i = 0; i < R[id].copies; i++) a.push(id); shuffle(G, a); G.piles[tier].unshift(...a); }
+}
+function deckTop(G, tier, n) { ensurePile(G, tier, n); return G.piles[tier].slice(-n).reverse(); } // top first
+function pendingNow(p) { return p.pending[0] || null; }
+function popPending(p, kind) { const e = p.pending[0]; if (e && e.kind === kind) p.pending.shift(); }
+function myTurnCheck(G, p) { return G.phase !== 'turn' || cur(G) !== p ? 'Not your turn' : null; }
+// Peek: reorder the top n of one tier pile. order = recipe ids, top first (a permutation of deckTop).
+function resolvePeek(G, p, tier, order) {
+  const e = pendingNow(p); if (myTurnCheck(G, p)) return 'Not your turn'; if (!e || e.kind !== 'peek') return 'Nothing to peek';
+  const top = deckTop(G, tier, e.n);
+  if (!order) order = top;
+  if (order.length !== top.length || order.slice().sort().join() !== top.slice().sort().join()) return 'Reorder exactly the cards you peeked';
+  G.piles[tier].splice(-e.n, e.n, ...order.slice().reverse());
+  popPending(p, 'peek');
+  log(G, `🔍 ${p.name} peeks at the top ${e.n} Tier-${tier} orders and reorders them.`, 'order', p.id);
+  return null;
+}
+// Draw: take the top card of a tier pile; then place it on the board (swap) or discard it.
+function drawForPlace(G, p, tier) {
+  const e = pendingNow(p); if (myTurnCheck(G, p)) return 'Not your turn'; if (!e || e.kind !== 'draw' || p.drawn) return 'Nothing to draw';
+  ensurePile(G, tier, 1); p.drawn = { uid: G.uid++, id: G.piles[tier].pop() };
+  log(G, `🃏 ${p.name} draws ${R[p.drawn.id].name} from the Tier-${tier} deck.`, 'order', p.id);
+  return null;
+}
+function placeDrawn(G, p, qi) { // qi = board slot to swap into, or null to discard the drawn card
+  if (myTurnCheck(G, p)) return 'Not your turn'; if (!p.drawn) return 'No drawn card';
+  if (qi == null) { G.discard.push(p.drawn); log(G, `${p.name} discards ${R[p.drawn.id].name}.`, 'order', p.id); }
+  else { const old = G.queue[qi]; if (!old) return 'No such order'; G.discard.push(old); G.queue[qi] = p.drawn; fillQueue(G);
+    log(G, `🃏 ${p.name} swaps ${R[p.drawn.id].name} onto the board for ${R[old.id].name}.`, 'order', p.id); }
+  p.drawn = null; popPending(p, 'draw');
+  return null;
+}
+// Discard pick: take any card from the discard pile into your reserved orders (even if they are full).
+function takeFromDiscard(G, p, uid) {
+  const e = pendingNow(p); if (myTurnCheck(G, p)) return 'Not your turn'; if (!e || e.kind !== 'discard') return 'Nothing to take';
+  const i = G.discard.findIndex(c => c.uid === uid); if (i < 0) return 'Not in the discard pile';
+  // the card names no limit, so this reservation may exceed your reserve slots
+  const card = G.discard.splice(i, 1)[0]; p.pq.push(card); popPending(p, 'discard');
+  log(G, `♻️ ${p.name} takes ${R[card.id].name} from the discard into their reserved orders.`, 'order', p.id);
+  return null;
+}
+function skipPending(G, p) { const e = p.pending.shift(); if (e && e.kind === 'draw' && p.drawn) { G.discard.push(p.drawn); p.drawn = null; } }
 function bellLocked(G) { return G.shift === 1 && G.round === 1; } // nobody rings the bell on their very first turn
 function queueAdvance(G, times) { // conveyor: oldest card leaves the back; if it's a Dinner the rush passes and the bell rings
   for (let i = 0; i < times; i++) {
     const gone = G.queue.pop();
+    if (gone) G.discard.push(gone);
     if (gone && R[gone.id].bell && !G.bellRung && bellLocked(G)) log(G, `${R[gone.id].name} aged off the queue (the bell can't ring in the first round).`, 'bell');
     else if (gone && R[gone.id].bell && !G.bellRung) { G.bellRung = true; G.bellBy = G.lastBell = { aged: true, dish: R[gone.id].name, round: G.round, shift: G.shift }; log(G, `🔔 The rush passed: ${R[gone.id].name} aged off the queue. The bell rings!`, 'bell'); }
     fillQueue(G);
@@ -222,7 +268,8 @@ function beginTurn(G) {
   const p = cur(G);
   G.turnNo++;
   // (an unused order refresh is lost at the end of the turn)
-  p.used = {}; p.claimed = false; p.extraClaims = 0; p.refreshes = 0; p.actionsLeft = p.workers.cooks + p.extraNext; p.extraNext = 0;
+  if (p.drawn) { G.discard.push(p.drawn); p.drawn = null; }
+  p.used = {}; p.claimed = false; p.extraClaims = 0; p.refreshes = 0; p.pending = []; p.actionsLeft = p.workers.cooks + p.extraNext; p.extraNext = 0;
   // 01 Age your prep
   const amt = G.fx.heatwave ? 2 : 1;
   for (const d of p.dishes) for (const s of d.steps) {
@@ -420,6 +467,7 @@ function serve(G, p, dishUid, src, idx) {
       p.once[rec.id] = true; p.money += c.money; p.comboVP += c.vp;
       if (c.money || c.vp) notes.push(`Combo: ${c.money ? '+$' + c.money : '+' + c.vp + ' VP'}`);
       if (c.refresh) { p.refreshes += c.refresh; notes.push('Refresh one public order'); }
+      if (c.draw) { p.pending.push({ kind: 'draw' }); notes.push('Draw a card and place it on the board'); }
       if (c.free) { for (let i = 0; i < c.free.n; i++) p.tokens.push({ ing: c.free.ing, dinner: c.free.dinner }); notes.push(`+${c.free.n} free ${c.free.ing}${c.free.dinner ? ' for your next Dinner' : ''}`); }
     }
     if (c.t === 'scale') { const b = Math.min(c.max, Math.floor((p.served[c.tag] || 0) / c.per)); if (b > 0) { if (c.unit === 'money') { p.money += b; notes.push(`Combo: +$${b}`); } else { p.comboVP += b; notes.push(`Combo: +${b} VP`); } } }
@@ -428,7 +476,10 @@ function serve(G, p, dishUid, src, idx) {
       else if (c.fx === 'action') { p.actionsLeft++; notes.push('Tempo: +1 Cook action now'); }
       else if (c.fx === 'claim2') { p.extraClaims++; notes.push('Tempo: reserve a second order this turn'); }
       else if (c.fx === 'board') { refreshBoard(G, p); notes.push('Tempo: the whole board is refreshed'); }
+      else if (c.fx === 'peek') { p.pending.push({ kind: 'peek', n: c.peek }); notes.push(`Tempo: peek at the top ${c.peek} orders`); }
+      else if (c.fx === 'discard') { p.pending.push({ kind: 'discard' }); notes.push('Tempo: take a recipe from the discard'); }
       else { p.slotNext++; notes.push('Tempo: +1 queue slot next Shift'); }
+      if (c.fx !== 'peek' && c.peek) { p.pending.push({ kind: 'peek', n: c.peek }); notes.push(`peek at the top ${c.peek} orders`); }
     }
   }
   log(G, `💰 ${p.name} serves ${dish.name}: +$${money}, +${vp} VP${notes.length ? ' (' + notes.join('; ') + ')' : ''}.`, 'good', p.id);
@@ -514,6 +565,23 @@ function aiStep(G, p) {
       const v = f.money + 1.3 * f.vp + (have ? 6 : 0); if (!pick || v > pick.v) pick = { v, i };
     });
     if (pick && !(G.players.length > 1 && pick.v < 8)) { if (!reserve(G, p, pick.i)) return 'reserve'; }
+  }
+  // 2z. pending deck effects
+  const pe = pendingNow(p);
+  if (pe) {
+    const val = id => { const f = formOf(p, id); return canCookChain(p, f) ? f.money + 1.3 * f.vp : 0; };
+    const bestTier = p.st.heat >= 3 ? 3 : 2;
+    if (pe.kind === 'peek') { const top = deckTop(G, bestTier, pe.n); if (!resolvePeek(G, p, bestTier, top.slice().sort((a, b) => val(b) - val(a)))) return 'peek'; }
+    if (pe.kind === 'draw') {
+      if (!p.drawn) { if (!drawForPlace(G, p, bestTier)) return 'draw'; }
+      else { let worst = -1, wv = Infinity; G.queue.forEach((c, i) => { const v = val(c.id) + (p.dishes.some(d => d.base === c.id) ? 1e6 : 0); if (v < wv) { wv = v; worst = i; } });
+        if (!placeDrawn(G, p, val(p.drawn.id) > wv + 1 ? worst : null)) return 'place'; }
+    }
+    if (pe.kind === 'discard' && G.discard.length) {
+      const best = G.discard.slice().sort((a, b) => val(b.id) - val(a.id))[0];
+      if (val(best.id) > 0 && !takeFromDiscard(G, p, best.uid)) return 'discard';
+    }
+    skipPending(G, p); return 'skip';
   }
   // 2a. a pending order refresh: replace the public order this chef values least
   if (p.refreshes > 0) {
@@ -606,6 +674,6 @@ function aiStep(G, p) {
 }
 
 root.CO = { CFG, R, BASE, SIGS, EVENTS, CODE, SNAME, SICON, ING, newGame, cur, beginTurn, endTurn, checkCook, cook, newDish, abandonDish, storeComp, thaw,
-  buildInfo, build, reserve, serve, canServe, sigStatus, startSig, score, aiStep, comboText, comboStatus, stepLabel, depth, wip, stored, formOf, needLevel, canCookChain, cap, shelfFor, endGame, bellLocked, maxDishes, refreshOrder, skipRefresh };
+  buildInfo, build, reserve, serve, canServe, sigStatus, startSig, score, aiStep, comboText, comboStatus, stepLabel, depth, wip, stored, formOf, needLevel, canCookChain, cap, shelfFor, endGame, bellLocked, maxDishes, refreshOrder, skipRefresh, deckTop, resolvePeek, drawForPlace, placeDrawn, takeFromDiscard, skipPending };
 if (typeof module !== 'undefined') module.exports = root.CO;
 })(typeof window !== 'undefined' ? window : globalThis);

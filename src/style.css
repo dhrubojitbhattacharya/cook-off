@@ -238,6 +238,11 @@ table.sc tr.win td{background:#FFF1C9;font-weight:900}
 .plate .nm{padding-right:46px}
 .mi-art{width:40px;height:40px;flex:0 0 40px}
 .pv-art{width:112px;height:112px;align-self:center;margin:2px 0 4px}
+.deckbar{display:flex;flex-wrap:wrap;gap:var(--s2);margin:-4px 0 var(--s2)}
+.deckbar .pill{font-size:12px}
+button.pill{cursor:pointer}
+.peeklist{display:grid;gap:var(--s2);margin-top:var(--s3)}
+.seg button small{font-weight:600;color:var(--ink2)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;background:var(--ink);color:#fff;padding:8px 14px;border-radius:99px;font-weight:700;z-index:60;max-width:92vw;text-align:center;box-shadow:0 3px 0 rgba(0,0,0,.3)}
 .thinking{display:inline-block;animation:pulse .6s infinite alternate}
 .muted{color:var(--ink2)}

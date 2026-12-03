@@ -99,6 +99,7 @@ The recipe catalogue lives in **`data/cards.csv`**, one row per unique card. It'
   - `if you've served a <Tag> dish, gain $N`
   - `gain N free <Ingredient> next Dinner` (optionally with `$N`): grants 🎟️ free-step tokens. A token does the next step of any dish the player chooses instead of a Cook action: no Cook, no station slot, no ingredient cost. The station must still meet the card's gate, and it counts as that dish's one cook this turn. (The ingredient named on the card is flavour.)
   - `gain $N and refresh one public Order`: after serving, the player picks a public order to replace with a new one of the same tier (lost if not used that turn).
+  - `draw (the) top (Recipe) card; may swap it into / add it to the public board`: pick a tier pile, draw its top card, then swap it onto the board (the replaced order is discarded) or discard it.
   - `gain $N and …`: the money part runs; the rest is flagged.
 - **Scaling:** `+1 VP per N <Tag> dishes served (max +M)` or `+$1 per <Tag> dish served (max +$M)`. The dish being served counts.
 - **Tempo:**
@@ -106,11 +107,12 @@ The recipe catalogue lives in **`data/cards.csv`**, one row per unique card. It'
   - `gain a temporary 4th queue slot next Shift`
   - `claim 2 Orders this turn` (a second reservation this turn)
   - `refresh the entire public board`: every public order is replaced at once
+  - `peek (the) top N deck cards and reorder`: pick a tier pile and reorder its top N cards (top = drawn next)
+  - `take any Recipe from the discard (pile) into your (personal) queue`: pick any discarded order into your reserved orders. The card names no limit, so this may exceed your reserve slots.
 
-Run `node scripts/cards.js --report` to see which cards are partial or not yet supported. Currently 90 combos run fully, 1 partially and 9 not at all. The missing mechanics are:
+**Deck and discard.** The order deck is three piles, one per tier; a pile that runs low is topped up from below with a fresh shuffle, so the top cards stay put. Orders that leave the board unserved (aged off, refreshed away, swapped out, or a drawn card you decline) go to the **discard pile**. The queue panel shows each pile's size and opens the discard pile. Deck effects are resolved right after the serve, and any not used by the end of the turn are lost.
 
-- drawing or peeking at and reordering the deck
-- taking a recipe from the discard pile
+Run `node scripts/cards.js --report` to see which cards are partial or not yet supported. All 100 combos currently run fully.
 
 **Importing from the print-and-play PDF.** `scripts/cards-from-pdf.py` rebuilds the CSV from the card PDF, plain or illustrated. It needs `pdftotext` from poppler-utils.
 

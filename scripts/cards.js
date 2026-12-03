@@ -51,6 +51,8 @@ function parseCombo(row, base) {
     return { combo: { t: 'evo', trig: tagOf(trig) }, evolved };
   }
   if (type === 'ONE-SHOT') {
+    // "draw (the) top (Recipe) card; may swap it into / add it to the public board"
+    if (/draw (?:the )?top (?:Recipe )?card/i.test(text) && /public board/i.test(text)) return { combo: { t: 'one', cond: null, min: 0, money: 0, vp: 0, draw: 1 } };
     m = text.match(/(\d+) free (\w+)( next Dinner)?/i);
     if (m && !/if you've served/i.test(text)) {
       const money = (text.match(/\$(\d+)/) || [0, 0])[1];
@@ -85,11 +87,11 @@ function parseCombo(row, base) {
     if (/4th (?:personal-)?queue slot/i.test(text)) fx.push('slot');
     if (/claim 2 Orders this turn/i.test(text)) fx.push('claim2');
     if (/refresh the entire public board/i.test(text)) fx.push('board');
-    let missing = '';
-    if (/peek/i.test(text)) missing = (text.match(/peek[^.]*/i) || [''])[0];
-    if (/discard/i.test(text)) missing = 'take a Recipe from the discard';
+    const peek = (text.match(/peek (?:the )?top (\d+)/i) || [])[1];
+    if (peek && !fx.length) fx.push('peek');
+    if (/from the discard/i.test(text)) fx.push('discard');
     if (!fx.length) return { combo: { t: 'text', kind: type, missing: text } };
-    return { combo: Object.assign({ t: 'tempo', fx: fx[0] }, missing ? { missing } : {}) };
+    return { combo: Object.assign({ t: 'tempo', fx: fx[0] }, peek ? { peek: +peek } : {}) };
   }
   throw new Error(`${row.name}: unknown combo type "${row.combo_type}"`);
 }
