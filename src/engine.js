@@ -138,6 +138,7 @@ function newGame(opts) {
   G.sigs = shuffle(G, SIGS.slice()).slice(0, G.players.length + 1).map(s => Object.assign({}, s, { claimedBy: null }));
   G.evPile = [];
   fillQueue(G);
+  for (const t of [1, 2, 3]) ensurePile(G, t, DECK_MIN);
   startShift(G);
   return G;
 }
@@ -149,9 +150,9 @@ function drawCard(G, tier, wantBell) {
   if (wantBell) {
     let i = p.findIndex(id => R[id].bell);
     if (i < 0) { p = refill(); i = p.findIndex(id => R[id].bell); }
-    return { uid: G.uid++, id: p.splice(i, 1)[0] };
+    const card = { uid: G.uid++, id: p.splice(i, 1)[0] }; ensurePile(G, tier, DECK_MIN); return card;
   }
-  return { uid: G.uid++, id: p.pop() };
+  const card = { uid: G.uid++, id: p.pop() }; ensurePile(G, tier, DECK_MIN); return card;
 }
 function neededTier(G) {
   const c = { 1: 0, 2: 0, 3: 0 };
@@ -190,7 +191,8 @@ function refreshBoard(G, p) {
 function ensurePile(G, tier, n) { // top up from below so the top cards stay put
   while (G.piles[tier].length < n) { const a = []; for (const id of BASE) if (R[id].tier === tier) for (let i = 0; i < R[id].copies; i++) a.push(id); shuffle(G, a); G.piles[tier].unshift(...a); }
 }
-function deckTop(G, tier, n) { ensurePile(G, tier, n); return G.piles[tier].slice(-n).reverse(); } // top first
+const DECK_MIN = 5; // every pile keeps at least this many cards (the biggest peek), topped up during real draws
+function deckTop(G, tier, n) { return G.piles[tier].slice(-n).reverse(); } // top first; pure, safe to call while rendering
 function pendingNow(p) { return p.pending[0] || null; }
 function popPending(p, kind) { const e = p.pending[0]; if (e && e.kind === kind) p.pending.shift(); }
 function myTurnCheck(G, p) { return G.phase !== 'turn' || cur(G) !== p ? 'Not your turn' : null; }
@@ -318,9 +320,10 @@ function cleanup(G) {
 }
 
 // ───────────────────────── cooking
+// A dish not yet started has uid null; cook() gives it one. Building previews must not change game state (PvP lockstep).
 function newDish(G, p, base) {
   const f = formOf(p, base);
-  return { uid: G.uid++, rid: f.id, base: f.base, name: f.name, tier: f.tier, tags: f.tags, sig: false, steps: f.chain.map(code => ({ code, comp: null })) };
+  return { uid: null, rid: f.id, base: f.base, name: f.name, tier: f.tier, tags: f.tags, sig: false, steps: f.chain.map(code => ({ code, comp: null })) };
 }
 // A free-ingredient token pays for a matching '+Ingredient' step; 'next Dinner' tokens only on a Dinner 🔔 dish.
 // A 🎟️ token completes one step of any dish instead of a Cook action: no action, no station slot, no ingredient $.
@@ -360,7 +363,7 @@ function cook(G, p, dish, useToken) {
   p.money -= c.cost; dish.workedTurn = G.turnNo;
   const sh = shelfFor(dish, c.code);
   dish.steps[c.idx].comp = { fresh: sh, max: sh, store: null, bake: c.code === 'O', tick: 0 };
-  if (isNew) p.dishes.push(dish);
+  if (isNew) { if (dish.uid == null) dish.uid = G.uid++; p.dishes.push(dish); }
   log(G, `${p.name} cooks ${stepLabel(c.code)} for ${dish.name}.`, 'cook', p.id);
   if (c.idx === dish.steps.length - 1) {
     if (dish.steps[c.idx].comp.bake) dish.steps.forEach(s => { if (s.comp) s.comp.bake = true; }); // everything is in the oven: nothing ages, ready next turn

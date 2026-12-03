@@ -243,6 +243,15 @@ table.sc tr.win td{background:#FFF1C9;font-weight:900}
 button.pill{cursor:pointer}
 .peeklist{display:grid;gap:var(--s2);margin-top:var(--s3)}
 .seg button small{font-weight:600;color:var(--ink2)}
+/* online PvP */
+.pvpgrid{display:grid;grid-template-columns:1fr 1fr;gap:var(--s3);margin-top:var(--s3)}
+.pvpbox{border:var(--line);border-radius:12px;padding:var(--s3);background:#fff}
+.pvpbox h3{margin-top:0}
+.lobby{text-align:center}.lobby .row{justify-content:center!important}
+.bigcode{font:900 56px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:10px;margin:8px 0 12px;padding:8px 16px;border:var(--line);border-radius:12px;background:var(--mustard);display:inline-block}
+.netbar{margin-bottom:var(--s3);padding:var(--s2) var(--s4);border:var(--line);border-radius:var(--r);background:#E3F1FA;font-weight:700;box-shadow:var(--sh)}
+.netbar.bad{background:#FDE7DF;color:var(--red-d)}
+@media(max-width:480px){.pvpgrid{grid-template-columns:1fr}}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;background:var(--ink);color:#fff;padding:8px 14px;border-radius:99px;font-weight:700;z-index:60;max-width:92vw;text-align:center;box-shadow:0 3px 0 rgba(0,0,0,.3)}
 .thinking{display:inline-block;animation:pulse .6s infinite alternate}
 .muted{color:var(--ink2)}
